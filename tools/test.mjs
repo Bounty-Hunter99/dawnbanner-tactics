@@ -5,6 +5,7 @@ import {
   reachable, pathTo, attackTilesFrom, forecast, strike, planEnemy, enemyIntents,
   auraBonus, auraTiles, isFlanked, checkEnd, startPlayerRound, turnOrder,
   applyUpgrade, levelForXp, starsFor, mulberry, key, unitAt,
+  threatTiles, attackRangeTiles, dawnSurge, surgeIn,
 } from '../game/src/logic.js';
 
 let n = 0;
@@ -165,7 +166,9 @@ const brutePlan = planEnemy(s, s.units.find((u) => u.kind === 'husk'));
 ok(brutePlan.moveTo.x < 9, 'AI advances toward heroes when out of range');
 const intents = enemyIntents(s);
 ok(Array.isArray(intents), 'intents list');
-for (const i of intents) ok(i.forecast && i.target.side === 'hero', 'intent has forecast+hero target');
+eq(intents.length, s.units.filter((u) => u.side === 'foe' && u.hp > 0).length, 'every foe has an intent');
+for (const i of intents) ok(i.nearest && i.nearest.side === 'hero', 'intent names nearest hero');
+for (const i of intents.filter((x) => x.forecast)) ok(i.target.side === 'hero', 'striking intent has hero target');
 // AI never plans onto an occupied or impassable tile
 for (let mi = 0; mi < 6; mi++) {
   const bs = createBattle(mi, {});
@@ -233,5 +236,44 @@ eq(s.units.find((u) => u.kind === 'knight').maxHp, CLASSES.knight.hp + 10, 'mods
 // seeded rng deterministic
 const r1 = mulberry(7), r2 = mulberry(7);
 eq(r1(), r2(), 'mulberry deterministic');
+
+// v2 systems: forecast breakdown, counter pricing, threat map, dawn surge, limits
+s = createBattle(5, {});
+byKind('knight').x = 3; byKind('knight').y = 6; byKind('knight').planted = true;
+s.banners.push({ x: 4, y: 6, owner: byKind('knight').id });
+byKind('mage').x = 5; byKind('mage').y = 5;
+const mauler2 = byKind('mauler'); mauler2.x = 7; mauler2.y = 5; mauler2.hp = 12;
+f = forecast(s, byKind('mage'), mauler2);
+eq(f.baseAtk + f.auraAtk + f.flankBonus - f.defTotal, f.dmg, 'forecast arithmetic adds up');
+eq(f.hpAfter, 0, 'hpAfter prices the KO');
+eq(f.counterF, null, 'lethal forecast has no counter');
+mauler2.hp = 28; mauler2.x = 6; mauler2.y = 5;
+f = forecast(s, byKind('mage'), mauler2);
+ok(f.counterF && f.counterF.dmg > 0, 'surviving adjacent foe counter is priced');
+ok(threatTiles(s).size > 20, 'threat map covers foe move+range');
+ok(attackRangeTiles(s, byKind('mage')).length > 10, 'attack range ring after moving');
+for (const m of MISSIONS) { ok(m.theme, `${m.name} has a biome theme`); ok(m.limit > m.par, `${m.name} round limit beyond par`); }
+s = createBattle(0, {});
+s.round = s.mission.limit + 1;
+eq(checkEnd(s), 'defeat', 'round limit ends the map in defeat');
+s = createBattle(0, {});
+eq(surgeIn(s), 2, 'surge in 2 rounds at round 1');
+s.round = 2; eq(surgeIn(s), 1, 'surge next round at round 2');
+const surgeKnight = s.units.find((u) => u.kind === 'knight');
+const surgeArcher = s.units.find((u) => u.kind === 'archer');
+surgeKnight.x = 4; surgeKnight.y = 4; surgeArcher.x = 5; surgeArcher.y = 4; surgeArcher.hp = 10;
+const surgeHusk = s.units.find((u) => u.kind === 'husk');
+surgeHusk.x = 4; surgeHusk.y = 5; surgeHusk.hp = 20;
+for (const u of s.units) if (![surgeKnight, surgeArcher, surgeHusk].includes(u)) { u.x = 0; u.y = 8; }
+const surgeResult = dawnSurge(s);
+eq(surgeHusk.hp, 15, 'dawn surge burns foe in aura for 5');
+eq(surgeArcher.hp, 14, 'dawn surge mends hero in aura for 4');
+ok(surgeResult.burned >= 1 && surgeResult.mended >= 1, 'surge reports burned+mended');
+s = createBattle(0, {});
+s.round = 3;
+const foeHpBefore = s.units.filter((u) => u.side === 'foe').reduce((a, u) => a + u.hp, 0);
+startPlayerRound(s);
+ok(s.log.some((l) => l.includes('DAWN SURGE')), 'surge fires at start of round 3');
+ok(s.units.filter((u) => u.side === 'foe').reduce((a, u) => a + u.hp, 0) <= foeHpBefore, 'surge never heals foes');
 
 console.log(`test OK — ${n} assertions`);

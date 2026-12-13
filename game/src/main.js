@@ -3,7 +3,7 @@ import {
   MISSIONS, UPGRADES, HERO_ORDER, createBattle, createSkirmish, reachable, pathTo,
   attackTilesFrom, forecast, strike, planEnemy, enemyIntents, checkEnd,
   startPlayerRound, unitAt, alive, manhattan, applyUpgrade, levelForXp, starsFor,
-  terrainAt, mulberry, key,
+  terrainAt, mulberry, key, threatTiles, attackRangeTiles,
 } from './logic.js';
 import { drawBattle, drawCampaign, drawUpgrade, tileAt, tileCX, tileCY, buttons, VW, VH } from './render.js';
 import { sfx, setMuted, isMuted } from './audio.js';
@@ -30,7 +30,7 @@ function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 
 const view = {
   screen: 'campaign', state: null, selected: null, cursor: { x: 5, y: 5 },
-  moveTiles: [], attackTiles: [], skillTiles: [], preview: null, intents: [],
+  moveTiles: [], attackTiles: [], rangeTiles: [], skillTiles: [], preview: null, intents: [], threat: null,
   floaters: [], particles: [], anim: new Map(), time: 0, message: '',
   save, campaignSel: Math.min(save.unlocked, 5), upgradeChoices: [], upgradeSel: 0,
   stars: 0, upgradeTitle: '', upgradeStats: '', canUndo: false, cursorTerrain: null,
@@ -52,17 +52,20 @@ function partyMods() {
 }
 
 function refreshIntents() {
-  view.intents = view.state && view.state.phase === 'player' ? enemyIntents(view.state) : [];
+  const live = view.state && view.state.phase === 'player' && !view.state.over;
+  view.intents = live ? enemyIntents(view.state) : [];
+  view.threat = live ? threatTiles(view.state) : null;
 }
 function selectUnit(u) {
   view.selected = u;
   mode = 'idle'; view.skillTiles = []; view.preview = null;
-  if (!u) { view.moveTiles = []; view.attackTiles = []; return; }
+  if (!u) { view.moveTiles = []; view.attackTiles = []; view.rangeTiles = []; return; }
   view.cursor = { x: u.x, y: u.y };
   view.cursorTerrain = terrainAt(view.state, u.x, u.y);
   const intent = view.intents.find((i) => i.foe.id === u.id);
-  view.intentForSelected = intent
+  view.intentForSelected = intent && intent.forecast
     ? `⚠ Intent: strikes ${intent.target.name} for ${intent.forecast.dmg} dmg (${intent.forecast.hit}% hit) next phase.`
+    : intent && intent.nearest ? `Intent: advances on ${intent.nearest.name} next phase.`
     : 'No strike in reach next phase — it will advance.';
   if (u.side === 'hero' && !u.acted && view.state.phase === 'player') {
     reach = u.moved ? null : reachable(view.state, u);
@@ -72,9 +75,8 @@ function selectUnit(u) {
       : [];
     view.attackTiles = attackTilesFrom(u, u.x, u.y)
       .filter((t) => { const o = unitAt(view.state, t.x, t.y); return o && o.side === 'foe'; });
-    // also show the full red threat ring faintly via attack tiles on foes only;
-    // empty red tiles would bury the blue move range.
-  } else { view.moveTiles = []; view.attackTiles = []; }
+    view.rangeTiles = attackRangeTiles(view.state, u);
+  } else { view.moveTiles = []; view.attackTiles = []; view.rangeTiles = []; }
   view.canUndo = !!(undoSnap && undoSnap.unitId === u.id && !u.acted);
 }
 function nextHero() {
@@ -167,7 +169,7 @@ async function enemyPhase() {
   const state = view.state;
   if (busy || state.phase !== 'player' || state.over) return;
   busy = true; state.phase = 'enemy';
-  view.moveTiles = []; view.attackTiles = []; view.skillTiles = []; view.preview = null; view.intents = [];
+  view.moveTiles = []; view.attackTiles = []; view.rangeTiles = []; view.skillTiles = []; view.preview = null; view.intents = []; view.threat = null;
   state.log.push('— Enemy phase —');
   sfx.turn();
   const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -198,8 +200,9 @@ async function enemyPhase() {
   if (state.over) { finishBattle(); return; }
   refreshIntents();
   nextHero();
-  view.message = view.intents.length
-    ? `⚠ ${view.intents.length} foe(s) will strike next phase — red arrows show who and how hard.`
+  const strikers = view.intents.filter((i) => i.forecast);
+  view.message = strikers.length
+    ? `⚠ ${strikers.length} foe(s) will strike next phase — red tags show who and how hard.`
     : 'No foe can strike next phase. Push forward.';
 }
 
@@ -336,7 +339,8 @@ function handleButton(id) {
     return;
   }
   const u = view.selected;
-  if (id === 'endturn') enemyPhase();
+  if (id === 'attack') view.message = u ? `${u.name}: click a foe in the red ring — forecast prices the strike and the counter.` : '';
+  else if (id === 'endturn') enemyPhase();
   else if (id === 'skill') enterSkillMode(u);
   else if (id === 'plant' && u && !u.acted && !u.planted) doPlant(u);
   else if (id === 'wait' && u && !u.acted) { view.state.log.push(`${u.name} holds position.`); afterAction(u); }
@@ -422,7 +426,10 @@ addEventListener('keydown', (e) => {
     return;
   }
   else if (k === 'e') { enemyPhase(); return; }
-  else if (k === 'q') { enterSkillMode(view.selected); return; }
+  else if (k === '1') { handleButton('attack'); return; }
+  else if (k === '2' || k === 'q') { enterSkillMode(view.selected); return; }
+  else if (k === '3') { const u = view.selected; if (u && !u.acted && !u.planted) doPlant(u); return; }
+  else if (k === '4') { const u = view.selected; if (u && !u.acted) { view.state.log.push(`${u.name} holds position.`); afterAction(u); } return; }
   else if (k === 'b') { const u = view.selected; if (u && !u.acted && !u.planted) doPlant(u); return; }
   else if (k === 'u') { doUndo(); return; }
   else if (k === 'escape') {
@@ -439,65 +446,102 @@ addEventListener('keydown', (e) => {
     ? { attacker: u, defender: hovered, f: forecast(view.state, u, hovered) } : null;
 });
 
-// --- Staged screenshot scenes (?shot=cover|campaign|boss|upgrade) ----------------
-function stageCover() {
-  const state = createBattle(5, {}, { seed: 4242 });
-  state.round = 4;
-  const byKind = (kind) => state.units.find((u) => u.kind === kind);
-  const place = (kind, x, y, hp) => { const u = byKind(kind); u.x = x; u.y = y; if (hp) u.hp = hp; return u; };
-  place('knight', 3, 6, 29); place('archer', 2, 7, 24); place('mage', 5, 5, 19);
-  place('cleric', 3, 7, 26); place('rogue', 6, 7, 21); place('lancer', 4, 4, 27);
-  place('vorath', 10, 3, 58); place('mauler', 7, 5, 12); place('wraith', 9, 5, 22);
-  place('hexer', 11, 1, 18); place('brute', 9, 7, 30); place('stinger', 7, 7, 16);
-  place('spitter', 11, 6, 18);
-  state.map = state.map.map((row, y) => row.slice(0, 8) + (y === 5 ? '=' : '~') + row.slice(9));
-  const knight = byKind('knight');
-  knight.planted = true; knight.acted = true;
-  state.banners.push({ x: 4, y: 6, owner: knight.id });
-  state.log = [
-    'Bram plants the dawn-banner! Aura +4 ATK / +3 DEF, radius 3.',
-    'Odile spears the Pale Wraith for 14 (banner aura).',
-    '⚠ Stinger threatens Kett — banner aura blunts it to 4 dmg.',
-    'Solenne lines up Dawn Meteor — the Mauler is in range.',
-  ];
-  view.state = state; view.screen = 'battle';
-  view.message = 'Gold = banner aura · blue = move · red = attack · red arrow = enemy intent.';
+// --- Staged screenshot scenes: 4 real battles, 4 missions, 4 biomes ---------
+// Every shot is a live battle state built through the game's own logic:
+// grid, move + range rings, named turn order, forecast, intent tags.
+function stageBattle({ mission, round, heroes, foes, banners = [], acted = [], guard = {}, movedTiles = {}, holdLeft, log, select, preview, message }) {
+  const state = createBattle(mission, {}, { seed: 4242 + mission });
+  state.round = round;
+  if (holdLeft !== undefined) state.holdLeft = holdLeft;
+  for (const [kind, [x, y, hp]] of Object.entries(heroes)) {
+    const u = state.units.find((v) => v.kind === kind);
+    u.x = x; u.y = y; if (hp) u.hp = hp;
+    if (acted.includes(kind)) u.acted = true;
+    if (guard[kind]) u.guard = guard[kind];
+    if (movedTiles[kind]) { u.moved = true; u.movedTiles = movedTiles[kind]; }
+  }
+  const foeUnits = state.units.filter((u) => u.side === 'foe');
+  foes.forEach(([x, y, hp], idx) => { const u = foeUnits[idx]; u.x = x; u.y = y; if (hp) u.hp = hp; });
+  for (const [x, y, ownerKind] of banners) {
+    const owner = state.units.find((v) => v.kind === ownerKind);
+    owner.planted = true;
+    state.banners.push({ x, y, owner: owner.id });
+  }
+  state.log = log;
+  view.state = state; view.screen = 'battle'; view.message = message;
   refreshIntents();
-  view.intents = view.intents.filter((i) => i.foe.kind === 'stinger' || i.foe.kind === 'mauler');
-  const mage = byKind('mage'), mauler = byKind('mauler');
-  selectUnit(mage);
-  view.cursor = { x: mauler.x, y: mauler.y };
-  view.cursorTerrain = terrainAt(state, mauler.x, mauler.y);
-  view.preview = { attacker: mage, defender: mauler, f: forecast(state, mage, mauler) };
+  const sel = state.units.find((v) => v.kind === select);
+  selectUnit(sel);
+  if (preview) {
+    const [atkKind, foeIdx, opts] = preview;
+    const atk = state.units.find((v) => v.kind === atkKind);
+    const def = foeUnits[foeIdx];
+    view.cursor = { x: def.x, y: def.y };
+    view.cursorTerrain = terrainAt(state, def.x, def.y);
+    view.preview = { attacker: atk, defender: def, f: forecast(state, atk, def, opts || {}) };
+  }
 }
-function stageBoss() {
-  stageCover();
-  const state = view.state;
-  state.round = 7;
-  const byKind = (kind) => state.units.find((u) => u.kind === kind);
-  byKind('vorath').hp = 34; byKind('mauler').hp = 0; byKind('stinger').hp = 0;
-  byKind('knight').x = 6; byKind('knight').y = 4; byKind('knight').acted = false;
-  byKind('lancer').x = 7; byKind('lancer').y = 3;
-  byKind('rogue').x = 7; byKind('rogue').y = 6;
-  byKind('brute').x = 7; byKind('brute').y = 4; byKind('brute').hp = 18;
-  state.log = [
-    'VORATH roars — the shrine light gutters.',
-    'Mira heals Bram for 16. Hold the line!',
-    '⚠ Red arrows forecast every foe strike — move or guard.',
-    'Flank the boss: opposite-side ally = +4 dmg, +15% hit.',
-  ];
-  refreshIntents();
-  view.intents = view.intents.slice(0, 2);
-  const knight2 = byKind('knight'), brute2 = byKind('brute');
-  selectUnit(knight2);
-  view.cursor = { x: brute2.x, y: brute2.y };
-  view.cursorTerrain = terrainAt(state, brute2.x, brute2.y);
-  view.preview = { attacker: knight2, defender: brute2, f: forecast(state, knight2, brute2) };
-  view.message = 'Boss fight: flank VORATH inside the banner aura, watch the intent arrows.';
+function stageCover() { // mission 6, night biome, boss + surge warning
+  stageBattle({
+    mission: 5, round: 2,
+    heroes: { knight: [3, 6, 29], archer: [2, 7, 24], mage: [5, 5, 19], cleric: [3, 7, 26], rogue: [6, 7, 21], lancer: [4, 4, 27] },
+    foes: [[10, 3, 58], [11, 1, 18], [9, 5, 22], [9, 7, 30], [11, 6, 18], [7, 7, 16], [7, 5, 12]],
+    banners: [[4, 6, 'knight']], acted: ['knight'],
+    log: ['Bram plants the dawn-banner! Aura +4 ATK / +3 DEF, radius 3.',
+      'Odile spears the Pale Wraith for 14 (banner aura).',
+      '⚠ Stinger will strike Kett — aura blunts it. Surge next round!',
+      'Solenne lines up the Mauler: forecast says KO, no counter.'],
+    select: 'mage', preview: ['mage', 6],
+    message: 'Gold = banner aura · blue = move · red ring = range · red hatch = foe threat.',
+  });
+}
+function stagePine() { // mission 4, pine biome, forest cover forecast
+  stageBattle({
+    mission: 3, round: 3,
+    heroes: { knight: [3, 4, 30], archer: [5, 4, 24], mage: [2, 2, 22], cleric: [2, 6, 26], rogue: [5, 2, 21], lancer: [4, 7, 27] },
+    foes: [[6, 3, 18], [9, 5, 22], [8, 3, 16], [11, 6, 18], [9, 7, 28], [10, 1, 20], [11, 4, 22]],
+    banners: [[3, 4, 'knight']], acted: ['knight'],
+    log: ['☀ DAWN SURGE — 2 foes in the aura burn for 5, 3 heroes mend 4.',
+      'Wraiths in the pines: COVER +20 avoid, +2 DEF on forest tiles.',
+      'Wren draws on the Wraith — Piercing Shot (key 2) ignores cover.',
+      'Red hatch = where foes can strike next phase. Stay out or guard.'],
+    select: 'archer', preview: ['archer', 0],
+    message: 'Forest cover is priced into the forecast. Ability bar: 1 attack · 2 skill · 3 plant · 4 wait.',
+  });
+}
+function stageShrine() { // mission 2, shrine hold, flank + guard
+  stageBattle({
+    mission: 1, round: 5, holdLeft: 2,
+    heroes: { knight: [6, 2, 29], archer: [3, 4, 24], mage: [4, 6, 19], cleric: [5, 3, 26], rogue: [7, 4, 21], lancer: [9, 4, 27] },
+    foes: [[9, 1, 20], [8, 3, 14], [11, 2, 18], [9, 6, 20], [8, 4, 17], [11, 5, 16]],
+    banners: [[5, 3, 'cleric']], acted: ['cleric'], guard: { knight: 4 },
+    log: ['Bram holds the shrine: +3 DEF, heals 4, Shield Wall +4 DEF.',
+      'Shrine held — 2 round(s) to dawn. Hold objective, round 5 of 11.',
+      'Kett flanks the Mauler: ally opposite = +4 dmg, +15% hit.',
+      'Counter is priced in the forecast before you commit.'],
+    select: 'rogue', preview: ['rogue', 4],
+    message: 'Flank + aura stack. Surge next round burns foes inside the gold.',
+  });
+}
+function stageBridge() { // mission 3, river + bridge, Suncharge momentum
+  stageBattle({
+    mission: 2, round: 4,
+    heroes: { knight: [7, 4, 31], archer: [3, 3, 24], mage: [2, 5, 22], cleric: [3, 6, 26], rogue: [7, 6, 21], lancer: [5, 4, 27] },
+    foes: [[6, 4, 18], [10, 2, 18], [9, 6, 20], [11, 4, 18], [9, 1, 16], [10, 7, 20]],
+    banners: [[7, 4, 'knight']], acted: ['knight'], movedTiles: { lancer: 4 },
+    log: ['One bridge over the river. Bram plants the banner beyond it.',
+      'Odile Suncharges across: +2 dmg per tile moved (4 tiles = +8).',
+      'Flanked Brute, inside the aura: forecast 24 dmg, HP 18 → 0 KO.',
+      'Spitter hunts Wren — intent tags name every foe target.'],
+    select: 'lancer', preview: ['lancer', 0, { bonusDmg: 8 }],
+    message: 'Momentum + flank + aura: every term is in the forecast breakdown.',
+  });
 }
 const shot = new URLSearchParams(location.search).get('shot');
 if (shot === 'cover') stageCover();
-else if (shot === 'boss') stageBoss();
+else if (shot === 'pine') stagePine();
+else if (shot === 'shrine') stageShrine();
+else if (shot === 'bridge') stageBridge();
 else if (shot === 'campaign') {
   save.unlocked = Math.max(save.unlocked, 3);
   save.stars = { 0: 3, 1: 2, 2: 3, ...save.stars };
@@ -536,4 +580,4 @@ window.__dawnbanner = {
   view,
 };
 document.getElementById('status').textContent =
-  'Dawnbanner: turn-based tactics. Six heroes carry dawn-banners whose gold aura grants allies +3 attack and +2 defense; plant a banner for a wider, stronger aura. Move on the blue tiles, strike red foes with an honest damage preview, flank for bonus damage, read red enemy-intent arrows, hold the shrine, and defeat Vorath across 6 campaign missions or endless skirmish waves.';
+  'Dawnbanner v2: turn-based tactics. Six heroes carry dawn-banners whose gold aura grants allies +3 attack and +2 defense; plant a banner for +4/+3 at radius 3. Every 3rd round a Dawn Surge burns foes inside the aura for 5 and mends heroes inside it. Move on blue tiles, strike foes in the red ring with a fully itemised forecast (base, aura, flank, cover, counter, HP before and after), read named enemy-intent tags and the red threat map, flank for bonus damage, hold the shrine, and defeat Vorath across 6 campaign missions with round limits or endless skirmish waves.';

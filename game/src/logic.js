@@ -130,6 +130,14 @@ export const MISSIONS = [
   },
 ];
 
+// Per-mission biome + hard round limit: the map always ends.
+const MISSION_META = [
+  { theme: 'ember', limit: 10 }, { theme: 'shrine', limit: 11 },
+  { theme: 'bridge', limit: 11 }, { theme: 'pine', limit: 11 },
+  { theme: 'ruins', limit: 12 }, { theme: 'night', limit: 13 },
+];
+MISSIONS.forEach((m, i) => Object.assign(m, MISSION_META[i]));
+
 let nextId = 1;
 export function makeUnit(side, kind, x, y, mods = {}) {
   const base = side === 'hero' ? CLASSES[kind] : ENEMIES[kind];
@@ -279,7 +287,7 @@ export function isFlanked(state, attacker, defender) {
   const ally = unitAt(state, ox, oy);
   return !!(ally && ally.side === attacker.side && ally.id !== attacker.id);
 }
-export function forecast(state, attacker, defender, opts = {}) {
+function forecastCore(state, attacker, defender, opts = {}) {
   const aAura = auraBonus(state, attacker);
   const dAura = auraBonus(state, defender);
   const flank = isFlanked(state, attacker, defender);
@@ -298,7 +306,20 @@ export function forecast(state, attacker, defender, opts = {}) {
     hit, dmg, crit: Math.min(100, crit), critDmg: Math.ceil(dmg * 1.5),
     lethal: dmg >= defender.hp, flank, auraAtk: aAura.atk, auraDef: dAura.def,
     cover: dTerr.avoid, counter: canCounter(state, defender, attacker),
+    // Open arithmetic for the preview panel: every term that made the number.
+    baseAtk: attacker.atk, flankBonus: flank ? 4 : 0, bonusDmg: opts.bonusDmg || 0,
+    defBase: opts.ignoreDef ? 0 : defender.def, terrainDef: opts.ignoreDef ? 0 : dTerr.def,
+    guardDef: opts.ignoreDef ? 0 : (defender.guard || 0), defTotal,
+    hpAfter: Math.max(0, defender.hp - dmg),
+    hitBase: 86, spdDiff: attacker.spd - defender.spd,
+    highBonus: aTerr.name === 'High Hill' ? 10 : 0,
   };
+}
+// Full forecast: the strike plus the counter-strike it invites, both priced.
+export function forecast(state, attacker, defender, opts = {}) {
+  const f = forecastCore(state, attacker, defender, opts);
+  f.counterF = f.counter && !f.lethal ? forecastCore(state, defender, attacker) : null;
+  return f;
 }
 export function canCounter(state, defender, attacker) {
   if (defender.hp <= 0) return false;
@@ -378,10 +399,50 @@ export function planEnemy(state, foe) {
 }
 // Intent forecast shown during the player phase: who each foe will hit.
 export function enemyIntents(state) {
+  const heroes = alive(state, 'hero');
   return alive(state, 'foe').map((foe) => {
     const plan = planEnemy(state, foe);
-    return { foe, moveTo: plan.moveTo, target: plan.target, forecast: plan.forecast };
-  }).filter((i) => i.target);
+    const nearest = heroes.slice().sort((a, b) => manhattan(foe, a) - manhattan(foe, b))[0] || null;
+    return { foe, moveTo: plan.moveTo, target: plan.target, forecast: plan.forecast, nearest };
+  });
+}
+// Every tile any foe could strike next phase (move + range): the threat map.
+export function threatTiles(state) {
+  const set = new Set();
+  for (const foe of alive(state, 'foe')) {
+    for (const k of reachable(state, foe).dist.keys()) {
+      const [x, y] = k.split(',').map(Number);
+      for (const t of attackTilesFrom(foe, x, y)) set.add(key(t.x, t.y));
+    }
+  }
+  return set;
+}
+// Every tile a hero could strike this turn after moving (move + range ring).
+export function attackRangeTiles(state, unit) {
+  const set = new Set();
+  const reach = unit.moved ? null : reachable(state, unit);
+  const spots = reach ? [...reach.dist.keys()].map((k) => k.split(',').map(Number)) : [[unit.x, unit.y]];
+  for (const [x, y] of spots) for (const t of attackTilesFrom(unit, x, y)) set.add(key(t.x, t.y));
+  return [...set].map((k) => { const [x, y] = k.split(',').map(Number); return { x, y }; });
+}
+// DAWN SURGE: at the start of every 3rd round the banners flare — foes caught
+// inside the gold aura burn for 5, heroes inside it mend 4. Position for it.
+export const surgeIn = (state) => (3 - (state.round % 3)) % 3;
+export function dawnSurge(state) {
+  const aura = auraTiles(state);
+  let burned = 0, mended = 0;
+  for (const foe of alive(state, 'foe')) {
+    if (!aura.has(key(foe.x, foe.y))) continue;
+    foe.hp = Math.max(0, foe.hp - 5); burned++;
+    if (foe.hp <= 0) { state.kills++; state.xpEarned += foe.xp; state.log.push(`Dawn Surge burns ${foe.name} down!`); }
+  }
+  for (const hero of alive(state, 'hero')) {
+    if (auraBonus(state, hero).atk > 0 && hero.hp < hero.maxHp) {
+      hero.hp = Math.min(hero.maxHp, hero.hp + 4); mended++;
+    }
+  }
+  state.log.push(`☀ DAWN SURGE — ${burned} foe(s) in the aura burn for 5, ${mended} hero(es) mend 4.`);
+  return { burned, mended };
 }
 
 // --- Turn flow ---------------------------------------------------------------
@@ -390,6 +451,7 @@ export function checkEnd(state) {
   const heroes = alive(state, 'hero').length;
   const foes = alive(state, 'foe');
   if (heroes === 0) state.over = 'defeat';
+  else if (state.mission.limit && state.round > state.mission.limit) state.over = 'defeat';
   else if (state.objective === 'boss' && !foes.some((f) => f.boss)) state.over = 'victory';
   else if (state.objective === 'rout' && foes.length === 0) state.over = 'victory';
   else if (state.objective === 'hold' && state.holdLeft <= 0) state.over = 'victory';
@@ -415,6 +477,8 @@ export function startPlayerRound(state) {
     state.holdLeft--;
     state.log.push(`Shrine held — ${Math.max(0, state.holdLeft)} round(s) to dawn.`);
   }
+  if (state.round > 1 && state.round % 3 === 0) dawnSurge(state);
+  else if (surgeIn(state) === 1) state.log.push('☀ Dawn Surge NEXT round — pull foes into the aura, heroes inside it.');
   checkEnd(state);
 }
 export function turnOrder(state) {

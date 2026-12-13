@@ -15,10 +15,15 @@ Every hero carries a dawn-banner. Allies standing inside another hero's
 can **plant** their banner instead of attacking: the planted banner projects
 a wider, stronger aura (**+4 ATK / +3 DEF, radius 3**) from that tile while
 the hero's carried aura switches off. Winning is about where the banners
-stand, not just where the blades land. Flanking (an ally on the opposite side
-of your target) adds +4 damage and +15% hit, and red **enemy-intent arrows**
-forecast exactly who each foe will strike next phase, for how much, at what
-hit chance — the damage preview never lies.
+stand, not just where the blades land. Every 3rd round a **Dawn Surge** flares:
+foes caught inside the gold aura burn for 5, heroes inside it mend 4, and a
+banner warns you the round before so you can herd foes into the light.
+Flanking (an ally on the opposite side of your target) adds +4 damage and
++15% hit. Every foe wears a named **intent tag** (who it will strike, for how
+much, at what hit chance — or who it hunts), the red hatch is the full foe
+**threat map**, and the forecast panel shows its whole arithmetic: base ATK
++ aura + flank − DEF (base + terrain + aura + guard), hit terms, HP before →
+after, and the counter-strike priced in. The preview never lies.
 
 ## What's inside
 
@@ -38,13 +43,17 @@ hit chance — the damage preview never lies.
   levels, and a choice of 3 permanent party-wide blessings after each victory.
 - **Endless skirmish**: procedural maps, escalating waves, a boss every
   4th wave.
-- Turn-order strip by initiative, battle log, undo move, WebAudio synth SFX,
-  keyboard + mouse, progress in `localStorage`.
+- Named turn-order cards (spd + HP), 4-action ability bar (attack / skill /
+  plant / wait, keys 1-4), terrain rules labelled on the tiles themselves,
+  per-mission biomes and hard round limits, incoming-damage total on the
+  End Turn button, battle log, undo move, WebAudio synth SFX, keyboard +
+  mouse, progress in `localStorage`.
 
 ## Controls
 
-Click a hero → blue tiles move → red foes attack (hover for the damage
-preview). `Tab` cycle heroes · `Q` skill · `B` plant banner · `U` undo move ·
+Click a hero → blue tiles move → foes in the red ring attack (hover for the
+itemised forecast). `1` attack · `2`/`Q` skill · `3`/`B` plant banner ·
+`4` wait · `Tab` cycle heroes · `U` undo move ·
 `E` end turn · arrows/WASD + `Enter` fully keyboard-playable · `M` mute ·
 `Esc` back.
 
@@ -56,8 +65,9 @@ node tools/test.mjs  # headless logic tests
 node tools/playtest.mjs  # headless Chrome: screenshots + a real played slice
 ```
 
-Screenshots are staged through the game's own code: `?shot=cover`,
-`?shot=campaign`, `?shot=boss`, `?shot=upgrade`.
+Screenshots are 4 live battles staged through the game's own code:
+`?shot=cover` (boss, night), `?shot=pine` (forest cover), `?shot=shrine`
+(hold + flank), `?shot=bridge` (river crossing, Suncharge).
 
 ## Layout
 
