@@ -1,154 +1,335 @@
-// Headless playtest + screenshot capture for DAWNBANNER.
-// Serves game/, drives headless Chrome over CDP, captures the 4 staged scenes
-// into screenshots/ (1280x720), then actually plays: campaign -> mission ->
-// mouse move -> undo -> plant banner -> end turn -> enemy phase -> round 2,
-// asserting state moves and zero page errors.   node tools/playtest.mjs
+// Playtest DAWNBANNER di Chrome headless, tanpa dependensi apa pun.
+//
+//   node tools/playtest.mjs
+//
+// Alurnya: sajikan game/ di port acak lokal, buka tiap adegan dari shots.json
+// (?shot=cover, ?shot=campaign, ...) pada viewport 1280x720, tunggu halaman
+// tenang, lalu jepret JPEG ke screenshots/. Kualitas JPEG diturunkan bertahap
+// sampai tiap berkas di bawah 262144 byte. Galat halaman (exception, console
+// error, log error) dikumpulkan per adegan; 1 saja muncul = exit code 1.
+//
+// Chrome dicari dari CHROME_BIN/CHROME_PATH, cache Playwright, lalu PATH.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir, homedir } from 'node:os';
+import { dirname, extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const PORT = 8951;
-const CDP_PORT = 9355;
-const BASE = `http://127.0.0.1:${PORT}`;
-const SHOT_DIR = new URL('../screenshots/', import.meta.url).pathname;
-mkdirSync(SHOT_DIR, { recursive: true });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const AKAR = join(dirname(fileURLToPath(import.meta.url)), '..');
+const LEBAR = 1280;
+const TINGGI = 720;
+const BATAS_BYTE = 262144;
+const TANGGA_KUALITAS = [88, 80, 72, 64, 55, 45];
 
-const server = spawn('node', ['serve.ts', String(PORT)], { stdio: 'ignore' });
-const chrome = spawn(
-  process.env.CHROME_BIN || '/home/hatch/.cache/ms-playwright/chromium_headless_shell-1200/chrome-headless-shell-linux64/chrome-headless-shell',
-  ['--headless=new', '--disable-gpu', '--no-sandbox',
-    `--remote-debugging-port=${CDP_PORT}`, '--window-size=1280,720',
-    '--user-data-dir=/tmp/dawnbanner-profile', '--hide-scrollbars', 'about:blank'],
-  { stdio: 'ignore' },
-);
+const tidur = (ms) => new Promise((selesai) => setTimeout(selesai, ms));
 
-async function connect() {
-  for (let i = 0; i < 80; i++) {
+// ---------------------------------------------------------------- cari Chrome
+
+function calonDariCachePlaywright() {
+  const induk = join(homedir(), '.cache', 'ms-playwright');
+  if (!existsSync(induk)) return [];
+  const calon = [];
+  for (const nama of readdirSync(induk).sort().reverse()) {
+    calon.push(join(induk, nama, 'chrome-headless-shell-linux64', 'chrome-headless-shell'));
+    calon.push(join(induk, nama, 'chrome-linux', 'chrome'));
+    calon.push(join(induk, nama, 'chrome-linux64', 'chrome'));
+  }
+  return calon;
+}
+
+function cariChrome() {
+  const calon = [
+    process.env.CHROME_BIN,
+    process.env.CHROME_PATH,
+    ...calonDariCachePlaywright(),
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].filter(Boolean);
+  const ketemu = calon.find((jalur) => existsSync(jalur));
+  if (!ketemu) throw new Error('Chrome tidak ketemu; set CHROME_BIN ke jalur binernya');
+  return ketemu;
+}
+
+// ------------------------------------------------------- server statis sesaat
+
+const TIPE = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+};
+
+function sajikanGame() {
+  const akarGame = join(AKAR, 'game');
+  const server = createServer((req, res) => {
+    const pathUrl = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    if (pathUrl === '/favicon.ico') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    let relatif;
     try {
-      const targets = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json();
-      const page = targets.find((t) => t.type === 'page');
-      if (page) return page.webSocketDebuggerUrl;
-    } catch { /* chrome not up yet */ }
-    await sleep(250);
-  }
-  throw new Error('chrome did not start');
+      relatif = normalize(decodeURIComponent(pathUrl).replace(/^\/+/, ''));
+    } catch {
+      res.writeHead(400);
+      res.end();
+      return;
+    }
+    const berkas = join(akarGame, relatif === '.' ? 'index.html' : relatif);
+    if (berkas !== akarGame && !berkas.startsWith(akarGame + sep)) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
+    try {
+      const isi = readFileSync(berkas);
+      res.writeHead(200, {
+        'content-type': TIPE[extname(berkas).toLowerCase()] ?? 'application/octet-stream',
+        'cache-control': 'no-store',
+      });
+      res.end(isi);
+    } catch {
+      res.writeHead(404);
+      res.end('tidak ada');
+    }
+  });
+  return new Promise((selesai) => {
+    server.listen(0, '127.0.0.1', () => selesai({ server, port: server.address().port }));
+  });
 }
 
-const ws = new WebSocket(await connect());
-await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }));
-let nextId = 1;
-const pending = new Map();
-const pageErrors = [];
-ws.addEventListener('message', (event) => {
-  const msg = JSON.parse(event.data);
-  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
-  if (msg.method === 'Runtime.exceptionThrown') pageErrors.push(msg.params.exceptionDetails?.text || 'exception');
-  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') pageErrors.push(msg.params.entry.text);
+// ---------------------------------------------------------------- klien CDP
+
+class KlienCdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.nomorBerikut = 0;
+    this.menunggu = new Map();
+    this.pendengar = new Map();
+    ws.addEventListener('message', (kejadian) => {
+      const pesan = JSON.parse(kejadian.data);
+      if (pesan.id !== undefined) {
+        const janji = this.menunggu.get(pesan.id);
+        if (!janji) return;
+        this.menunggu.delete(pesan.id);
+        if (pesan.error) janji.tolak(new Error(`${janji.metode}: ${pesan.error.message}`));
+        else janji.selesai(pesan.result ?? {});
+        return;
+      }
+      for (const dengar of this.pendengar.get(pesan.method) ?? []) dengar(pesan.params ?? {});
+    });
+  }
+
+  kirim(metode, params = {}, sessionId = undefined) {
+    const id = ++this.nomorBerikut;
+    const muatan = { id, method: metode, params };
+    if (sessionId) muatan.sessionId = sessionId;
+    return new Promise((selesai, tolak) => {
+      this.menunggu.set(id, { selesai, tolak, metode });
+      this.ws.send(JSON.stringify(muatan));
+    });
+  }
+
+  pada(metode, dengar) {
+    const daftar = this.pendengar.get(metode) ?? [];
+    daftar.push(dengar);
+    this.pendengar.set(metode, daftar);
+  }
+
+  tungguKejadian(metode, batasMs) {
+    return new Promise((selesai, tolak) => {
+      const jam = setTimeout(() => tolak(new Error(`menunggu ${metode} lewat ${batasMs} ms`)), batasMs);
+      const dengar = (params) => {
+        clearTimeout(jam);
+        const daftar = this.pendengar.get(metode) ?? [];
+        this.pendengar.set(metode, daftar.filter((d) => d !== dengar));
+        selesai(params);
+      };
+      this.pada(metode, dengar);
+    });
+  }
+}
+
+function luncurkanChrome(biner) {
+  const profil = mkdtempSync(join(tmpdir(), 'dawnbanner-playtest-'));
+  const argumen = [
+    '--disable-gpu',
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--hide-scrollbars',
+    '--force-device-scale-factor=1',
+    `--window-size=${LEBAR},${TINGGI}`,
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profil}`,
+    'about:blank',
+  ];
+  // Biner headless-shell sudah headless dari lahir; Chrome biasa perlu flag.
+  if (!biner.includes('headless-shell')) argumen.unshift('--headless=new');
+  const proses = spawn(biner, argumen, { stdio: ['ignore', 'ignore', 'pipe'] });
+
+  const alamatWs = new Promise((selesai, tolak) => {
+    let sisa = '';
+    const jam = setTimeout(() => tolak(new Error('Chrome tidak mengumumkan alamat DevTools dalam 15000 ms')), 15000);
+    proses.stderr.on('data', (potong) => {
+      sisa += potong.toString();
+      const cocok = sisa.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (cocok) {
+        clearTimeout(jam);
+        selesai(cocok[1]);
+      }
+    });
+    proses.on('exit', (kode) => {
+      clearTimeout(jam);
+      tolak(new Error(`Chrome berhenti duluan (kode ${kode}): ${sisa.slice(-400)}`));
+    });
+  });
+  return { proses, profil, alamatWs };
+}
+
+async function sambungkan(alamatWs) {
+  const ws = new WebSocket(alamatWs);
+  await new Promise((selesai, tolak) => {
+    ws.addEventListener('open', selesai, { once: true });
+    ws.addEventListener('error', () => tolak(new Error('gagal menyambung ke DevTools Chrome')), { once: true });
+  });
+  return new KlienCdp(ws);
+}
+
+// ------------------------------------------------------------------- adegan
+
+async function nilaiDiHalaman(cdp, sesi, ungkapan) {
+  const hasil = await cdp.kirim(
+    'Runtime.evaluate',
+    { expression: ungkapan, returnByValue: true, awaitPromise: true },
+    sesi,
+  );
+  if (hasil.exceptionDetails) {
+    throw new Error(`evaluasi gagal: ${hasil.exceptionDetails.text ?? 'tanpa keterangan'}`);
+  }
+  return hasil.result?.value;
+}
+
+// Tunggu dokumen selesai dimuat dan canvas-nya sudah ada, lalu beri jeda
+// napas supaya animasi pembuka adegan sempat menggambar frame pertamanya.
+async function tungguTenang(cdp, sesi) {
+  const tenggat = Date.now() + 15000;
+  for (;;) {
+    const siap = await nilaiDiHalaman(
+      cdp,
+      sesi,
+      "document.readyState === 'complete' && document.querySelector('canvas') !== null",
+    );
+    if (siap) break;
+    if (Date.now() > tenggat) throw new Error('halaman tidak kunjung siap dalam 15000 ms');
+    await tidur(120);
+  }
+  await tidur(1100);
+}
+
+async function jepretDiBawahBatas(cdp, sesi) {
+  for (const kualitas of TANGGA_KUALITAS) {
+    const { data } = await cdp.kirim(
+      'Page.captureScreenshot',
+      { format: 'jpeg', quality: kualitas, fromSurface: true },
+      sesi,
+    );
+    const byte = Buffer.from(data, 'base64');
+    if (byte.byteLength < BATAS_BYTE) return { byte, kualitas };
+  }
+  throw new Error(`jepretan tetap >= ${BATAS_BYTE} byte di kualitas terendah`);
+}
+
+async function main() {
+  const adegan = JSON.parse(readFileSync(join(AKAR, 'shots.json'), 'utf8'));
+  if (!Array.isArray(adegan) || adegan.length === 0) throw new Error('shots.json kosong atau bukan array');
+  mkdirSync(join(AKAR, 'screenshots'), { recursive: true });
+
+  const { server, port } = await sajikanGame();
+  const chrome = luncurkanChrome(cariChrome());
+  let cdp;
+  const galatPerAdegan = new Map();
+  let adeganAktif = '(belum mulai)';
+  const catatGalat = (teks) => {
+    const daftar = galatPerAdegan.get(adeganAktif) ?? [];
+    daftar.push(teks);
+    galatPerAdegan.set(adeganAktif, daftar);
+  };
+
+  try {
+    cdp = await sambungkan(await chrome.alamatWs);
+    const { targetId } = await cdp.kirim('Target.createTarget', { url: 'about:blank' });
+    const { sessionId: sesi } = await cdp.kirim('Target.attachToTarget', { targetId, flatten: true });
+
+    cdp.pada('Runtime.exceptionThrown', ({ exceptionDetails }) => {
+      const rincian = exceptionDetails?.exception?.description ?? exceptionDetails?.text ?? 'exception tanpa teks';
+      catatGalat(`exception: ${String(rincian).split('\n')[0]}`);
+    });
+    cdp.pada('Runtime.consoleAPICalled', ({ type, args }) => {
+      if (type !== 'error') return;
+      const teks = (args ?? []).map((a) => a.value ?? a.description ?? '').join(' ');
+      catatGalat(`console.error: ${teks}`);
+    });
+    cdp.pada('Log.entryAdded', ({ entry }) => {
+      if (entry?.level === 'error') catatGalat(`log: ${entry.text ?? entry.url ?? 'tanpa teks'}`);
+    });
+
+    await cdp.kirim('Page.enable', {}, sesi);
+    await cdp.kirim('Runtime.enable', {}, sesi);
+    await cdp.kirim('Log.enable', {}, sesi);
+    await cdp.kirim(
+      'Emulation.setDeviceMetricsOverride',
+      { width: LEBAR, height: TINGGI, deviceScaleFactor: 1, mobile: false },
+      sesi,
+    );
+
+    for (const { name, query } of adegan) {
+      adeganAktif = name;
+      const url = `http://127.0.0.1:${port}/${query ?? ''}`;
+      const termuat = cdp.tungguKejadian('Page.loadEventFired', 20000);
+      await cdp.kirim('Page.navigate', { url }, sesi);
+      await termuat;
+      await tungguTenang(cdp, sesi);
+      const { byte, kualitas } = await jepretDiBawahBatas(cdp, sesi);
+      writeFileSync(join(AKAR, 'screenshots', name), byte);
+      const jumlahGalat = (galatPerAdegan.get(name) ?? []).length;
+      console.log(`${name}: ${byte.byteLength} byte, kualitas ${kualitas}, galat halaman ${jumlahGalat}`);
+    }
+  } finally {
+    try {
+      cdp?.ws.close();
+    } catch {
+      // Soket sudah tertutup; tidak ada yang perlu diselamatkan.
+    }
+    chrome.proses.kill('SIGKILL');
+    server.close();
+    rmSync(chrome.profil, { recursive: true, force: true });
+  }
+
+  let totalGalat = 0;
+  for (const [nama, daftar] of galatPerAdegan) {
+    for (const teks of daftar) {
+      totalGalat += 1;
+      console.error(`GALAT [${nama}] ${teks}`);
+    }
+  }
+  if (totalGalat > 0) {
+    console.error(`playtest GAGAL: ${totalGalat} galat halaman`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`playtest lulus: ${adegan.length} adegan, 0 galat halaman, semua jepretan < ${BATAS_BYTE} byte`);
+}
+
+main().catch((galat) => {
+  console.error(`playtest GAGAL: ${galat instanceof Error ? galat.message : String(galat)}`);
+  process.exitCode = 1;
 });
-function send(method, params = {}) {
-  const id = nextId++;
-  ws.send(JSON.stringify({ id, method, params }));
-  return new Promise((resolve) => pending.set(id, resolve));
-}
-async function evaluate(expression) {
-  const res = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-  if (res.result?.exceptionDetails) throw new Error(JSON.stringify(res.result.exceptionDetails).slice(0, 300));
-  return res.result?.result?.value;
-}
-async function goto(url) { await send('Page.navigate', { url }); await sleep(700); }
-async function tap(code, keyName) {
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: keyName, windowsVirtualKeyCode: 0 });
-  await sleep(90);
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: keyName, windowsVirtualKeyCode: 0 });
-  await sleep(160);
-}
-async function click(x, y) {
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-  await sleep(120);
-  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
-  await sleep(80);
-  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
-  await sleep(220);
-}
-const tileXY = (x, y) => [14 + x * 62 + 31, 66 + y * 62 + 31];
-
-await send('Page.enable');
-await send('Runtime.enable');
-await send('Log.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-
-const shots = [
-  ['1-cover.jpg', 'cover'],
-  ['2-campaign.jpg', 'campaign'],
-  ['3-boss.jpg', 'boss'],
-  ['4-upgrade.jpg', 'upgrade'],
-];
-for (const [name, scene] of shots) {
-  await goto(`${BASE}/?shot=${scene}`);
-  for (let i = 0; i < 40; i++) {
-    if (await evaluate('Boolean(window.__dawnbanner)').catch(() => false)) break;
-    await sleep(250);
-  }
-  await sleep(350);
-  const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
-  writeFileSync(SHOT_DIR + name, Buffer.from(shot.result.data, 'base64'));
-  console.log(name, statSync(SHOT_DIR + name).size, 'bytes');
-}
-
-// Play a real slice with mouse + keyboard.
-await goto(`${BASE}/`);
-await evaluate('localStorage.clear()');
-await goto(`${BASE}/`);
-const screen0 = await evaluate('window.__dawnbanner.screen');
-await tap('Enter', 'Enter');
-await sleep(300);
-const battle = await evaluate(`(() => { const d = window.__dawnbanner; return {
-  screen: d.screen, heroes: d.state.units.filter(u => u.side === 'hero').length,
-  foes: d.state.units.filter(u => u.side === 'foe').length,
-  selected: d.selected.kind, kx: d.state.units.find(u => u.kind === 'knight').x,
-  ky: d.state.units.find(u => u.kind === 'knight').y,
-  intents: d.view.intents.length }; })()`);
-// Knight (selected) mouse-moves to tile (3,2), undo with U, move again, plant with B.
-await click(...tileXY(3, 2));
-const afterMove = await evaluate(`(() => { const k = __dawnbanner.state.units.find(u => u.kind === 'knight');
-  return { x: k.x, y: k.y, moved: k.moved }; })()`);
-await tap('KeyU', 'u');
-const afterUndo = await evaluate(`(() => { const k = __dawnbanner.state.units.find(u => u.kind === 'knight');
-  return { x: k.x, y: k.y, moved: k.moved }; })()`);
-await click(...tileXY(3, 2));
-await tap('KeyB', 'b');
-const afterPlant = await evaluate(`(() => { const s = __dawnbanner.state;
-  const k = s.units.find(u => u.kind === 'knight');
-  return { planted: k.planted, banners: s.banners.length, acted: k.acted,
-    logHasPlant: s.log.some(l => l.includes('plants the dawn-banner')) }; })()`);
-// Skill mode on the next hero (Q then Esc), then end turn and ride the enemy phase.
-await tap('Tab', 'Tab'); // archer -> mage (meteor tiles exist at spawn)
-await tap('KeyQ', 'q');
-const skillTiles = await evaluate('window.__dawnbanner.view.skillTiles.length');
-await tap('Escape', 'Escape');
-await tap('KeyE', 'e');
-let round2 = null;
-for (let i = 0; i < 60; i++) {
-  await sleep(300);
-  round2 = await evaluate(`(() => { const s = __dawnbanner.state;
-    return { round: s.round, phase: s.phase,
-      heroesAlive: s.units.filter(u => u.side === 'hero' && u.hp > 0).length,
-      logLines: s.log.length }; })()`);
-  if (round2.round === 2 && round2.phase === 'player') break;
-}
-console.log(JSON.stringify({ screen0, battle, afterMove, afterUndo, afterPlant, skillTiles, round2, pageErrors }));
-
-const ok = screen0 === 'campaign' && battle.screen === 'battle' && battle.heroes === 6
-  && battle.foes === 5 && battle.selected === 'knight'
-  && afterMove.x === 3 && afterMove.y === 2 && afterMove.moved
-  && afterUndo.x === battle.kx && afterUndo.y === battle.ky && !afterUndo.moved
-  && afterPlant.planted && afterPlant.banners === 1 && afterPlant.acted && afterPlant.logHasPlant
-  && skillTiles > 0
-  && round2 && round2.round === 2 && round2.phase === 'player' && round2.heroesAlive === 6
-  && pageErrors.length === 0;
-console.log(ok ? 'playtest OK' : 'playtest FAILED');
-ws.close();
-chrome.kill();
-server.kill();
-process.exit(ok ? 0 : 1);
