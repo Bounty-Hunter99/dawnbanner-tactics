@@ -5,7 +5,7 @@ import {
   reachable, pathTo, attackTilesFrom, forecast, strike, planEnemy, enemyIntents,
   auraBonus, auraTiles, isFlanked, checkEnd, startPlayerRound, turnOrder,
   applyUpgrade, levelForXp, starsFor, mulberry, key, unitAt,
-  threatTiles, attackRangeTiles, dawnSurge, surgeIn,
+  threatTiles, attackRangeTiles, dawnSurge, surgeIn, UPGRADES, RELICS, effMove,
 } from '../game/src/logic.js';
 
 let n = 0;
@@ -276,4 +276,42 @@ startPlayerRound(s);
 ok(s.log.some((l) => l.includes('DAWN SURGE')), 'surge fires at start of round 3');
 ok(s.units.filter((u) => u.side === 'foe').reduce((a, u) => a + u.hp, 0) <= foeHpBefore, 'surge never heals foes');
 
+
+// v3 systems: 18 skills, 12 relics with tradeoffs, poison/slow status
+const allSkills = HERO_ORDER.flatMap((k) => [CLASSES[k].skill, CLASSES[k].skill2, CLASSES[k].skill3]);
+eq(allSkills.length, 18, '18 hero skills (3 per class)');
+eq(new Set(allSkills).size, 18, 'all 18 skill names unique');
+for (const kind of HERO_ORDER) {
+  ok(CLASSES[kind].skill2Desc && CLASSES[kind].cd2 > 0, `${kind} skill2+cooldown`);
+  ok(CLASSES[kind].skill3Desc && CLASSES[kind].cd3 > 0, `${kind} skill3+cooldown`);
+}
+eq(UPGRADES.length, 12, '12 relics in the draft pool');
+eq(RELICS.length, 12, 'RELICS alias = 12');
+eq(new Set(UPGRADES.map((u) => u.id)).size, 12, 'relic ids unique');
+ok(UPGRADES.filter((u) => u.desc.includes('TRADEOFF')).length >= 5, 'at least 5 tradeoff relics');
+const mods3 = {};
+applyUpgrade(mods3, 'glass');
+eq(mods3.knight.atk, 3, 'Glass Dawn +3 ATK');
+eq(mods3.knight.hp, -4, 'Glass Dawn -4 HP tradeoff');
+applyUpgrade(mods3, 'swift');
+eq(mods3.mage.move, 1, 'Pilgrim Sandals +1 MOVE');
+eq(mods3.mage.def, -1, 'Pilgrim Sandals -1 DEF tradeoff');
+s = createBattle(0, { knight: { move: 1 } });
+eq(s.units.find((u) => u.kind === 'knight').move, CLASSES.knight.move + 1, 'move mod flows into battle');
+s = createBattle(0, {});
+const slowFoe = s.units.find((u) => u.side === 'foe');
+slowFoe.slow = 2;
+eq(effMove(slowFoe), slowFoe.move - 2, 'slow cuts effective move by 2');
+const reachSlow = reachable(s, slowFoe).dist.size;
+slowFoe.slow = 0;
+ok(reachable(s, slowFoe).dist.size >= reachSlow, 'unslowed foe reaches at least as far');
+slowFoe.poison = 2; slowFoe.hp = 20; s.round = 2;
+startPlayerRound(s);
+eq(slowFoe.hp, 16, 'poison ticks 4 at round start');
+eq(slowFoe.poison, 1, 'poison duration ticks down');
+const cdHero = s.units.find((u) => u.side === 'hero');
+cdHero.cd2 = 2; cdHero.cd3 = 1; s.round = 4;
+startPlayerRound(s);
+eq(cdHero.cd2, 1, 'skill2 cooldown ticks');
+eq(cdHero.cd3, 0, 'skill3 cooldown ticks');
 console.log(`test OK — ${n} assertions`);

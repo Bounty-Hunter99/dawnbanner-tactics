@@ -31,29 +31,36 @@ after, and the counter-strike priced in. The preview never lies.
   avoid), high hills, rivers crossed only at stone bridges, ruin walls, old
   roads, and the Shrine of the First Light (+3 DEF, heals, hold objective).
   Movement is Dijkstra over terrain costs; foes block passage.
-- **6 hero classes**, each with a unique skill and cooldown: Knight (Shield
-  Wall), Archer (Piercing Shot), Mage (Dawn Meteor 3×3), Cleric (First Light
-  heal), Rogue (Shadowstep, guaranteed crit), Lancer (Suncharge momentum).
+- **6 hero classes, 18 skills** (3 per class, each with its own cooldown):
+  Knight (Shield Wall / Rally Cry / Dawn Slam push), Archer (Piercing Shot /
+  Pinning Shot slow / Arrow Rain), Mage (Dawn Meteor / Frost Nova / Dawn
+  Blink), Cleric (First Light / Purge / Sanctuary), Rogue (Shadowstep /
+  Poison Blade / Smoke Veil), Lancer (Suncharge / Banner Sweep / Sun Vault).
+  Poison ticks 4/round, slow cuts move by 2 — both priced into intents.
 - **7 enemy types + a boss**: Dusk Husk, Gloam Stinger, Cinder Brute, Night
   Hexer, Pale Wraith, Thorn Mauler, Ash Spitter, and VORATH, Eater of Dawn.
   Enemy AI picks the best reachable strike (kill > damage > hit chance,
   counter-aware) or advances on your heroes / the shrine.
 - **Campaign of 6 hand-authored missions** on a map-select screen: rout,
   hold-the-shrine and boss objectives, par rounds, 1–3 stars, party XP and
-  levels, and a choice of 3 permanent party-wide blessings after each victory.
+  levels, and a **relic draft** after each victory: choose 1 of 3 from a pool
+  of **12 relics**, half of them tradeoffs (Glass Dawn +3 ATK / −4 HP, Iron
+  Procession +2 DEF / −1 SPD, Pilgrim Sandals +1 MOVE / −1 DEF, …).
 - **Endless skirmish**: procedural maps, escalating waves, a boss every
   4th wave.
-- Named turn-order cards (spd + HP), 4-action ability bar (attack / skill /
-  plant / wait, keys 1-4), terrain rules labelled on the tiles themselves,
-  per-mission biomes and hard round limits, incoming-damage total on the
-  End Turn button, battle log, undo move, WebAudio synth SFX, keyboard +
-  mouse, progress in `localStorage`.
+- Named turn-order cards (spd + HP), 6-action ability bar (attack / 3 skills /
+  plant / wait, keys 1-6), content strip (6 missions · 6 classes · 18 skills ·
+  12 relics · 8 foe types), terrain rules labelled on bevelled, textured
+  tiles, saturated per-mission biomes, a boss who visually owns 2×2 of the
+  board, anti-overlap nameplates and intent tags, hard round limits,
+  incoming-damage total on the End Turn button, battle log, undo move,
+  WebAudio synth SFX, keyboard + mouse, progress in `localStorage`.
 
 ## Controls
 
 Click a hero → blue tiles move → foes in the red ring attack (hover for the
-itemised forecast). `1` attack · `2`/`Q` skill · `3`/`B` plant banner ·
-`4` wait · `Tab` cycle heroes · `U` undo move ·
+itemised forecast). `1` attack · `2`/`Q` skill · `3` skill 2 · `4` skill 3 ·
+`5`/`B` plant banner · `6` wait · `Tab` cycle heroes · `U` undo move ·
 `E` end turn · arrows/WASD + `Enter` fully keyboard-playable · `M` mute ·
 `Esc` back.
 

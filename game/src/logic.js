@@ -39,12 +39,12 @@ export const TERRAIN = {
 export const terrainAt = (state, x, y) => TERRAIN[state.map[y][x]] || TERRAIN['.'];
 
 export const CLASSES = {
-  knight: { cls: 'Knight', name: 'Bram', hp: 34, atk: 11, def: 6, spd: 5, move: 4, rMin: 1, rMax: 1, color: '#e8b64c', cloak: '#8a5a1e', skill: 'Shield Wall', skillDesc: 'Self + adjacent allies gain +4 DEF until next round.', cd: 3 },
-  archer: { cls: 'Archer', name: 'Wren', hp: 24, atk: 10, def: 3, spd: 9, move: 5, rMin: 2, rMax: 3, color: '#7ed957', cloak: '#2e6b34', skill: 'Piercing Shot', skillDesc: 'Range 2-4 shot that ignores DEF and cover.', cd: 3 },
-  mage:   { cls: 'Mage', name: 'Solenne', hp: 22, atk: 13, def: 2, spd: 6, move: 4, rMin: 1, rMax: 2, color: '#c792ff', cloak: '#5b2a86', skill: 'Dawn Meteor', skillDesc: 'Blast a 3x3 area for 9 damage (allies spared).', cd: 4 },
-  cleric: { cls: 'Cleric', name: 'Mira', hp: 26, atk: 8, def: 4, spd: 6, move: 4, rMin: 1, rMax: 2, color: '#ffe9a8', cloak: '#b8860b', skill: 'First Light', skillDesc: 'Heal an ally in range 3 for 16 HP and cleanse cooldowns by 1.', cd: 3 },
-  rogue:  { cls: 'Rogue', name: 'Kett', hp: 26, atk: 11, def: 3, spd: 11, move: 6, rMin: 1, rMax: 1, color: '#5ee0d2', cloak: '#14555a', skill: 'Shadowstep', skillDesc: 'Teleport up to 4 tiles; next strike always crits.', cd: 3 },
-  lancer: { cls: 'Lancer', name: 'Odile', hp: 30, atk: 12, def: 5, spd: 7, move: 6, rMin: 1, rMax: 1, color: '#ff9d5c', cloak: '#8a3b1e', skill: 'Suncharge', skillDesc: 'Strike with +2 damage per tile moved this turn.', cd: 3 },
+  knight: { cls: 'Knight', name: 'Bram', hp: 34, atk: 11, def: 6, spd: 5, move: 4, rMin: 1, rMax: 1, color: '#e8b64c', cloak: '#8a5a1e', skill: 'Shield Wall', skillDesc: 'Self + adjacent allies +4 DEF.', cd: 3, skill2: 'Rally Cry', skill2Desc: 'Adjacent allies heal 6, +2 DEF.', cd2: 3, skill3: 'Dawn Slam', skill3Desc: 'Adjacent foe 9 dmg, pushed 1.', cd3: 3 },
+  archer: { cls: 'Archer', name: 'Wren', hp: 24, atk: 10, def: 3, spd: 9, move: 5, rMin: 2, rMax: 3, color: '#7ed957', cloak: '#2e6b34', skill: 'Piercing Shot', skillDesc: 'Range 2-4, ignores DEF+cover.', cd: 3, skill2: 'Pinning Shot', skill2Desc: 'Range 2-3: 6 dmg, SLOW move-2.', cd2: 3, skill3: 'Arrow Rain', skill3Desc: '3x3 volley 6 dmg, allies spared.', cd3: 4 },
+  mage:   { cls: 'Mage', name: 'Solenne', hp: 22, atk: 13, def: 2, spd: 6, move: 4, rMin: 1, rMax: 2, color: '#c792ff', cloak: '#5b2a86', skill: 'Dawn Meteor', skillDesc: 'Blast 3x3 for 9 (allies spared).', cd: 4, skill2: 'Frost Nova', skill2Desc: 'Adjacent foes 7 dmg + SLOWED.', cd2: 3, skill3: 'Dawn Blink', skill3Desc: 'Teleport 3, still act after.', cd3: 3 },
+  cleric: { cls: 'Cleric', name: 'Mira', hp: 26, atk: 8, def: 4, spd: 6, move: 4, rMin: 1, rMax: 2, color: '#ffe9a8', cloak: '#b8860b', skill: 'First Light', skillDesc: 'Heal ally range 3 for 16 HP.', cd: 3, skill2: 'Purge', skill2Desc: 'Range 1-2 foe takes 10 holy damage.', cd2: 3, skill3: 'Sanctuary', skill3Desc: 'Adjacent allies heal 4, +3 DEF.', cd3: 4 },
+  rogue:  { cls: 'Rogue', name: 'Kett', hp: 26, atk: 11, def: 3, spd: 11, move: 6, rMin: 1, rMax: 1, color: '#5ee0d2', cloak: '#14555a', skill: 'Shadowstep', skillDesc: 'Teleport 4; next strike crits.', cd: 3, skill2: 'Poison Blade', skill2Desc: 'Adjacent: 7 + POISON 4/rnd x2.', cd2: 3, skill3: 'Smoke Veil', skill3Desc: 'Gain +4 DEF and next strike crits.', cd3: 3 },
+  lancer: { cls: 'Lancer', name: 'Odile', hp: 30, atk: 12, def: 5, spd: 7, move: 6, rMin: 1, rMax: 1, color: '#ff9d5c', cloak: '#8a3b1e', skill: 'Suncharge', skillDesc: '+2 dmg per tile moved.', cd: 3, skill2: 'Banner Sweep', skill2Desc: 'All adjacent foes take 8 damage.', cd2: 3, skill3: 'Sun Vault', skill3Desc: 'Leap 3, +3 DEF, still act.', cd3: 3 },
 };
 export const HERO_ORDER = ['knight', 'archer', 'mage', 'cleric', 'rogue', 'lancer'];
 
@@ -56,7 +56,7 @@ export const ENEMIES = {
   wraith:  { cls: 'Pale Wraith', hp: 22, atk: 11, def: 2, spd: 9, move: 5, rMin: 1, rMax: 1, color: '#a8d8e8', xp: 55 },
   mauler:  { cls: 'Thorn Mauler', hp: 28, atk: 13, def: 3, spd: 5, move: 5, rMin: 1, rMax: 1, color: '#7ab648', xp: 65 },
   spitter: { cls: 'Ash Spitter', hp: 18, atk: 9, def: 2, spd: 5, move: 4, rMin: 2, rMax: 3, color: '#d8c84c', xp: 45 },
-  vorath:  { cls: 'VORATH', hp: 78, atk: 16, def: 6, spd: 6, move: 4, rMin: 1, rMax: 2, color: '#ff4d6d', xp: 300, boss: true },
+  vorath:  { cls: 'VORATH', hp: 78, atk: 16, def: 6, spd: 6, move: 4, rMin: 1, rMax: 2, color: '#a81c3c', xp: 300, boss: true },
 };
 
 // Six hand-authored missions. Maps are 12x9; heroes deploy on the left,
@@ -145,9 +145,12 @@ export function makeUnit(side, kind, x, y, mods = {}) {
     id: nextId++, side, kind, cls: base.cls, name: base.name || base.cls,
     x, y, hp: base.hp + (mods.hp || 0), maxHp: base.hp + (mods.hp || 0),
     atk: base.atk + (mods.atk || 0), def: base.def + (mods.def || 0),
-    spd: base.spd + (mods.spd || 0), move: base.move,
+    spd: base.spd + (mods.spd || 0), move: Math.max(2, base.move + (mods.move || 0)),
     rMin: base.rMin, rMax: base.rMax, color: base.color, cloak: base.cloak || '#3a2a4a',
     skill: base.skill || null, skillDesc: base.skillDesc || '', cdMax: base.cd || 0, cd: 0,
+    skill2: base.skill2 || null, skill2Desc: base.skill2Desc || '', cd2Max: base.cd2 || 0, cd2: 0,
+    skill3: base.skill3 || null, skill3Desc: base.skill3Desc || '', cd3Max: base.cd3 || 0, cd3: 0,
+    poison: 0, slow: 0,
     xp: base.xp || 0, boss: !!base.boss, acted: false, moved: false,
     movedTiles: 0, planted: false, guard: 0, critNext: false, level: mods.level || 1,
   };
@@ -230,6 +233,7 @@ export function auraTiles(state) {
   return set;
 }
 
+export const effMove = (unit) => Math.max(1, unit.move - (unit.slow > 0 ? 2 : 0));
 // --- Movement: Dijkstra over terrain costs ---------------------------------
 export function reachable(state, unit) {
   const dist = new Map([[key(unit.x, unit.y), 0]]);
@@ -247,7 +251,7 @@ export function reachable(state, unit) {
       const occ = unitAt(state, nx, ny);
       if (occ && occ.side !== unit.side) continue; // cannot pass through foes
       const nd = d + cost;
-      if (nd > unit.move) continue;
+      if (nd > effMove(unit)) continue;
       if (nd < (dist.get(key(nx, ny)) ?? Infinity)) {
         dist.set(key(nx, ny), nd);
         prev.set(key(nx, ny), key(x, y));
@@ -463,7 +467,15 @@ export function startPlayerRound(state) {
   for (const u of alive(state)) {
     u.acted = false; u.moved = false; u.movedTiles = 0;
     if (u.cd > 0) u.cd--;
+    if (u.cd2 > 0) u.cd2--;
+    if (u.cd3 > 0) u.cd3--;
     if (u.guard > 0) u.guard = 0;
+    if (u.slow > 0) u.slow--;
+    if (u.poison > 0 && u.hp > 0) {
+      u.hp = Math.max(0, u.hp - 4); u.poison--;
+      state.log.push(`Poison bites ${u.name} for 4.`);
+      if (u.hp <= 0 && u.side === 'foe') { state.kills++; state.xpEarned += u.xp; }
+    }
   }
   // Shrine mends heroes standing on it; hold counter ticks if a hero holds it.
   let holding = false;
@@ -486,12 +498,23 @@ export function turnOrder(state) {
 }
 
 // --- Progression -------------------------------------------------------------
+// 12 relics, drafted 1-of-3 after every victory. Half are pure gains, half
+// are tradeoffs — the draft is a build decision, not a victory lap.
 export const UPGRADES = [
-  { id: 'atk', name: 'Sharpened Dawnsteel', desc: 'Every hero +2 ATK, forever.', apply: (m) => { m.atk = (m.atk || 0) + 2; } },
-  { id: 'hp', name: 'Bannercloth Padding', desc: 'Every hero +6 max HP, forever.', apply: (m) => { m.hp = (m.hp || 0) + 6; } },
-  { id: 'spd', name: 'First-Light Boots', desc: 'Every hero +2 SPD (hit, crit, turn order).', apply: (m) => { m.spd = (m.spd || 0) + 2; } },
-  { id: 'def', name: 'Shrine-Forged Mail', desc: 'Every hero +1 DEF, forever.', apply: (m) => { m.def = (m.def || 0) + 1; } },
+  { id: 'atk', icon: '⚔', name: 'Sharpened Dawnsteel', desc: 'Every hero +2 ATK, forever.', apply: (m) => { m.atk = (m.atk || 0) + 2; } },
+  { id: 'hp', icon: '🛡', name: 'Bannercloth Padding', desc: 'Every hero +6 max HP, forever.', apply: (m) => { m.hp = (m.hp || 0) + 6; } },
+  { id: 'spd', icon: '☀', name: 'First-Light Boots', desc: 'Every hero +2 SPD (hit, crit, turn order).', apply: (m) => { m.spd = (m.spd || 0) + 2; } },
+  { id: 'def', icon: '⬢', name: 'Shrine-Forged Mail', desc: 'Every hero +1 DEF, forever.', apply: (m) => { m.def = (m.def || 0) + 1; } },
+  { id: 'glass', icon: '◆', name: 'Glass Dawn', desc: 'TRADEOFF: +3 ATK, but -4 max HP.', apply: (m) => { m.atk = (m.atk || 0) + 3; m.hp = (m.hp || 0) - 4; } },
+  { id: 'iron', icon: '⬣', name: 'Iron Procession', desc: 'TRADEOFF: +2 DEF, but -1 SPD.', apply: (m) => { m.def = (m.def || 0) + 2; m.spd = (m.spd || 0) - 1; } },
+  { id: 'swift', icon: '➤', name: 'Pilgrim Sandals', desc: 'TRADEOFF: +1 MOVE, but -1 DEF.', apply: (m) => { m.move = (m.move || 0) + 1; m.def = (m.def || 0) - 1; } },
+  { id: 'heart', icon: '♥', name: 'Ember Heart', desc: 'TRADEOFF: +10 max HP, but -1 ATK.', apply: (m) => { m.hp = (m.hp || 0) + 10; m.atk = (m.atk || 0) - 1; } },
+  { id: 'duelist', icon: '✦', name: 'Duelist Sigil', desc: 'Every hero +1 ATK and +1 SPD.', apply: (m) => { m.atk = (m.atk || 0) + 1; m.spd = (m.spd || 0) + 1; } },
+  { id: 'warden', icon: '♜', name: 'Warden Mantle', desc: 'Every hero +4 max HP and +1 DEF.', apply: (m) => { m.hp = (m.hp || 0) + 4; m.def = (m.def || 0) + 1; } },
+  { id: 'zeal', icon: '☼', name: 'Zealot Censer', desc: 'TRADEOFF: +2 SPD, but -3 max HP.', apply: (m) => { m.spd = (m.spd || 0) + 2; m.hp = (m.hp || 0) - 3; } },
+  { id: 'banner', icon: '⚑', name: 'Second Banner', desc: 'Every hero +1 ATK, +1 DEF, +2 max HP.', apply: (m) => { m.atk = (m.atk || 0) + 1; m.def = (m.def || 0) + 1; m.hp = (m.hp || 0) + 2; } },
 ];
+export const RELICS = UPGRADES;
 export function applyUpgrade(partyMods, upgradeId) {
   const up = UPGRADES.find((u) => u.id === upgradeId);
   if (!up) return partyMods;

@@ -37,12 +37,12 @@ function pill(c, s, x, y, bg, fg = '#fff', size = 11) {
 
 // Biome palettes: every mission reads as a different place at a glance.
 const THEMES = {
-  ember:  { a: '#a8c46a', b: '#97b85c', bot: '#6f9440', forest: ['#5d9448', '#4c843c'], hill: '#c2cf7a' },
-  shrine: { a: '#7fd0a8', b: '#6cc498', bot: '#3f9a72', forest: ['#3f9a68', '#2f8454'], hill: '#a8dc9a' },
-  bridge: { a: '#8fb8a8', b: '#7daa9a', bot: '#4f8272', forest: ['#3d7a5e', '#2f6a4c'], hill: '#b0c8a0' },
-  pine:   { a: '#4f9a72', b: '#428a64', bot: '#27684a', forest: ['#1e6b3e', '#175733'], hill: '#6aa86a' },
-  ruins:  { a: '#c9b078', b: '#baa068', bot: '#8a7444', forest: ['#7a9448', '#68843c'], hill: '#d8c088' },
-  night:  { a: '#3d6a8a', b: '#345e7c', bot: '#1e4258', forest: ['#1e5a4a', '#16483a'], hill: '#4f7a8a' },
+  ember:  { a: '#d9a84e', b: '#c89438', bot: '#8a5f22', forest: ['#7a7a2e', '#66662a'], hill: '#e8c268', accent: '#ff8a3c' },
+  shrine: { a: '#58b878', b: '#46a668', bot: '#256b44', forest: ['#1e7a4a', '#16603a'], hill: '#8fd86a', accent: '#ffd94d' },
+  bridge: { a: '#b87a4a', b: '#a86a3e', bot: '#6e4426', forest: ['#8a4a2a', '#743c22'], hill: '#d8a05c', accent: '#ffb03c' },
+  pine:   { a: '#1e7a52', b: '#176845', bot: '#0c4530', forest: ['#0c4a34', '#083a2a'], hill: '#3a9a66', accent: '#9fe8c0' },
+  ruins:  { a: '#d8b878', b: '#c8a862', bot: '#8a7444', forest: ['#7a9448', '#68843c'], hill: '#e8d098', accent: '#fff0c0' },
+  night:  { a: '#4a3a72', b: '#3e3162', bot: '#241a42', forest: ['#1e4a52', '#163a42'], hill: '#6a5a96', accent: '#ff5c7a' },
 };
 const SHORT = { husk: 'Husk', stinger: 'Stinger', brute: 'Brute', hexer: 'Hexer', wraith: 'Wraith', mauler: 'Mauler', spitter: 'Spitter', vorath: 'VORATH' };
 export const shortName = (u) => u.side === 'hero' ? u.name : (SHORT[u.kind] || u.name);
@@ -66,19 +66,27 @@ function drawTile(c, state, x, y, t) {
   }
   const g = c.createLinearGradient(px, py, px, py + TILE);
   g.addColorStop(0, top); g.addColorStop(1, bot);
-  c.fillStyle = g; c.fillRect(px, py, TILE, TILE);
+  c.fillStyle = bot; c.fillRect(px, py, TILE, TILE);
+  // bevelled slab: lit top face, dark south lip — tiles read as raised ground
+  c.fillStyle = g; rr(c, px + 1.5, py + 1.5, TILE - 3, TILE - 7, 7); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.20)'; rr(c, px + 3, py + 2.5, TILE - 6, 9, 5); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(px + 3, py + TILE - 6, TILE - 6, 4);
+  c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1.4;
+  rr(c, px + 1.5, py + 1.5, TILE - 3, TILE - 7, 7); c.stroke();
   // speckles + grass blades (deterministic per tile)
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 15; i++) {
     const sx = px + 4 + hash(x, y, i) * (TILE - 8), sy = py + 4 + hash(x, y, i + 40) * (TILE - 8);
     if (kind === '~') {
-      c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2; c.beginPath();
-      c.arc(sx, sy + Math.sin(t / 600 + i) * 1.5, 6, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+      c.strokeStyle = i % 3 ? 'rgba(190,240,255,0.75)' : 'rgba(255,255,255,0.95)'; c.lineWidth = 2.2; c.beginPath();
+      c.arc(sx, sy + Math.sin(t / 500 + i * 1.3 + x) * 2, 7, Math.PI * 0.12, Math.PI * 0.88); c.stroke();
+      if (i % 5 === 0) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.arc(sx + 8, sy - 3 + Math.sin(t / 400 + i) * 1.6, 1.8, 0, 7); c.fill(); }
     } else if (kind === '=' || kind === 'r' || kind === 'S' || kind === '#') {
       c.fillStyle = 'rgba(0,0,0,0.13)'; c.beginPath(); c.ellipse(sx, sy, 4, 2.4, 0, 0, 7); c.fill();
     } else {
-      c.strokeStyle = i % 3 ? 'rgba(20,90,50,0.55)' : 'rgba(220,255,190,0.6)'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx - 2, sy - 6); c.moveTo(sx + 3, sy); c.lineTo(sx + 5, sy - 7); c.stroke();
-      if (i === 2 && hash(x, y, 99) > 0.72) { c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(sx, sy - 4, 2.4, 0, 7); c.fill(); }
+      c.strokeStyle = i % 3 ? 'rgba(10,60,35,0.65)' : 'rgba(235,255,200,0.7)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx - 3, sy - 9); c.moveTo(sx + 3, sy); c.lineTo(sx + 6, sy - 10); c.moveTo(sx + 1, sy); c.lineTo(sx + 1, sy - 8); c.stroke();
+      if (i === 2 && hash(x, y, 99) > 0.55) { c.fillStyle = hash(x, y, 7) > 0.5 ? '#fff3b0' : '#ffb3d9'; c.beginPath(); c.arc(sx, sy - 5, 3, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(sx, sy - 5, 1.3, 0, 7); c.fill(); }
+      if (i === 5 && hash(x, y, 55) > 0.6) { c.fillStyle = 'rgba(90,90,100,0.8)'; c.beginPath(); c.ellipse(sx, sy, 5, 3.4, 0.4, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(sx - 1.5, sy - 1.2, 2.4, 1.4, 0.4, 0, 7); c.fill(); }
     }
   }
   if (kind === 'h') {
@@ -88,9 +96,10 @@ function drawTile(c, state, x, y, t) {
     c.moveTo(px + 24, py + 14); c.lineTo(px + 31, py + 6); c.lineTo(px + 38, py + 14); c.lineTo(px + 33, py + 17); c.lineTo(px + 28, py + 15); c.closePath(); c.fill();
   }
   if (kind === 'f') {
-    for (const [ox, oy, s] of [[16, 20, 0.8], [42, 14, 1], [30, 38, 0.9]]) {
+    for (const [ox, oy, s] of [[15, 22, 1.05], [44, 15, 1.3], [31, 40, 1.15]]) {
       const tx = px + ox, ty = py + oy;
-      c.fillStyle = '#5a3d22'; c.fillRect(tx - 2.5, ty + 8 * s, 5, 10 * s);
+      c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(tx + 3, ty + 16 * s, 13 * s, 4 * s, 0, 0, 7); c.fill();
+      c.fillStyle = '#4a2f18'; c.fillRect(tx - 3, ty + 8 * s, 6, 11 * s);
       for (let layer = 0; layer < 3; layer++) {
         c.fillStyle = ['#1e6b3e', '#27854e', '#34a35f'][layer];
         const wdt = (24 - layer * 6) * s, yy = ty + 12 * s - layer * 10 * s;
@@ -129,10 +138,10 @@ function drawTile(c, state, x, y, t) {
     c.moveTo(px + 30, py + 12); c.lineTo(px + 30, py + 30); c.moveTo(px + 18, py + 30); c.lineTo(px + 18, py + TILE - 6); c.stroke();
     c.fillStyle = '#7d8798'; c.fillRect(px + 6, py + 12, TILE - 12, 6);
   }
-  c.strokeStyle = 'rgba(10,40,30,0.28)'; c.lineWidth = 1;
-  c.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
-  c.strokeStyle = 'rgba(255,255,255,0.16)';
-  c.beginPath(); c.moveTo(px, py + 0.5); c.lineTo(px + TILE, py + 0.5); c.stroke();
+  if (state.mission.theme === 'night' && hash(x, y, 31) > 0.82) { // ember cracks in the dusk
+    c.strokeStyle = 'rgba(255,110,60,0.8)'; c.lineWidth = 1.8; c.beginPath();
+    c.moveTo(px + 10, py + 46); c.lineTo(px + 24, py + 38); c.lineTo(px + 36, py + 44); c.stroke();
+  }
   // Terrain label: the rule is written on the tile it applies to.
   const LABEL = { f: 'COVER +20', h: 'HIGH +10', S: 'SHRINE +3', '~': 'RIVER ✕', '=': 'BRIDGE', '#': 'WALL ✕', r: 'ROAD' };
   if (LABEL[kind]) {
@@ -144,9 +153,16 @@ function drawTile(c, state, x, y, t) {
 }
 
 // --- Units: big, detailed, labelled ------------------------------------------
+const SILHOUETTE = { // width / height multipliers: no two classes share an outline
+  knight: [1.28, 1.02], brute: [1.34, 1.06], vorath: [1.3, 1.12], mauler: [1.22, 0.98],
+  rogue: [0.8, 0.94], stinger: [0.78, 0.96], wraith: [0.86, 1.14], mage: [0.92, 1.16],
+  hexer: [0.9, 1.14], cleric: [0.98, 1.1], archer: [0.88, 1.04], lancer: [0.96, 1.08], husk: [1.05, 0.9], spitter: [1.08, 0.96],
+};
 export function drawUnit(c, u, cx, cy, s = 1, t = 0, opts = {}) {
   const bob = opts.still ? 0 : Math.sin(t / 420 + u.id * 1.7) * 1.6 * s;
   cy += bob;
+  const [sw, sh] = SILHOUETTE[u.kind] || [1, 1];
+  c.save(); c.translate(cx, cy + 24 * s); c.scale(sw, sh); c.translate(-cx, -(cy + 24 * s));
   const hero = u.side === 'hero';
   // shadow
   c.fillStyle = 'rgba(0,0,0,0.32)'; c.beginPath();
@@ -166,14 +182,52 @@ export function drawUnit(c, u, cx, cy, s = 1, t = 0, opts = {}) {
     c.fillStyle = '#fff7d6'; c.beginPath(); c.arc(bx + 8 * s, cy - 36 * s + wave * 0.4, 3.6 * s, 0, 7); c.fill();
     c.fillStyle = '#ffdf6b'; c.beginPath(); c.arc(bx, cy - 46 * s, 3.4 * s, 0, 7); c.fill();
   }
-  if (u.boss) { // great horns + wing cloak
-    c.fillStyle = '#2a1230';
+  if (u.boss) { // vast bat wings: the boss owns his 2x2 of board
     for (const dir of [-1, 1]) {
-      c.beginPath(); c.moveTo(cx + dir * 8 * s, cy - 6 * s);
-      c.quadraticCurveTo(cx + dir * 34 * s, cy - 26 * s, cx + dir * 38 * s, cy + 14 * s);
-      c.quadraticCurveTo(cx + dir * 22 * s, cy + 6 * s, cx + dir * 12 * s, cy + 16 * s);
+      const wg = c.createLinearGradient(cx, cy - 34 * s, cx + dir * 46 * s, cy + 22 * s);
+      wg.addColorStop(0, '#4a1638'); wg.addColorStop(1, '#1c0a26');
+      c.fillStyle = wg;
+      c.beginPath(); c.moveTo(cx + dir * 6 * s, cy - 14 * s);
+      c.quadraticCurveTo(cx + dir * 34 * s, cy - 44 * s, cx + dir * 48 * s, cy - 30 * s);
+      c.quadraticCurveTo(cx + dir * 40 * s, cy - 14 * s, cx + dir * 46 * s, cy + 4 * s);
+      c.quadraticCurveTo(cx + dir * 34 * s, cy - 2 * s, cx + dir * 36 * s, cy + 18 * s);
+      c.quadraticCurveTo(cx + dir * 22 * s, cy + 8 * s, cx + dir * 12 * s, cy + 20 * s);
       c.closePath(); c.fill();
+      c.strokeStyle = '#ff5c7a'; c.lineWidth = 1.8 * s; c.stroke();
+      c.strokeStyle = 'rgba(255,120,150,0.55)'; c.lineWidth = 1.4 * s;
+      c.beginPath(); c.moveTo(cx + dir * 8 * s, cy - 12 * s); c.lineTo(cx + dir * 46 * s, cy - 29 * s);
+      c.moveTo(cx + dir * 8 * s, cy - 10 * s); c.lineTo(cx + dir * 44 * s, cy + 3 * s); c.stroke();
     }
+    // ember crown
+    c.fillStyle = '#ff8a3c';
+    for (let i = -2; i <= 2; i++) {
+      const fx = cx + i * 6 * s, fh = (15 - Math.abs(i) * 3 + Math.sin(t / 180 + i) * 2.4) * s;
+      c.beginPath(); c.moveTo(fx - 3.4 * s, cy - 36 * s); c.quadraticCurveTo(fx, cy - 36 * s - fh, fx + 3.4 * s, cy - 36 * s); c.closePath(); c.fill();
+    }
+  }
+  if (u.kind === 'wraith') { // tattered ghost tail instead of legs
+    c.fillStyle = 'rgba(168,216,232,0.5)';
+    c.beginPath(); c.moveTo(cx - 14 * s, cy + 14 * s);
+    for (let i = 0; i <= 4; i++) c.lineTo(cx - 14 * s + i * 7 * s, cy + (i % 2 ? 30 : 22) * s);
+    c.lineTo(cx + 14 * s, cy + 14 * s); c.closePath(); c.fill();
+  }
+  if (u.kind === 'mauler' || u.kind === 'husk') { // thorn spikes / hunched spines
+    c.strokeStyle = u.kind === 'mauler' ? '#3a6b22' : '#5a4a8a'; c.lineWidth = 3.4 * s; c.lineCap = 'round';
+    for (const dir of [-1, 1]) for (let i = 0; i < 3; i++) {
+      c.beginPath(); c.moveTo(cx + dir * 12 * s, cy + (2 - i * 9) * s);
+      c.lineTo(cx + dir * (22 + i * 2) * s, cy + (-4 - i * 9) * s); c.stroke();
+    }
+  }
+  if (u.kind === 'spitter') { // glowing venom sac
+    const vg = c.createRadialGradient(cx - 15 * s, cy + 6 * s, 1, cx - 15 * s, cy + 6 * s, 11 * s);
+    vg.addColorStop(0, '#f4ffb0'); vg.addColorStop(1, 'rgba(160,200,40,0)');
+    c.fillStyle = vg; c.beginPath(); c.arc(cx - 15 * s, cy + 6 * s, 11 * s, 0, 7); c.fill();
+  }
+  if (u.kind === 'archer') { // quiver on the back
+    c.fillStyle = '#6e4f2a'; c.save(); c.translate(cx - 14 * s, cy - 2 * s); c.rotate(0.5);
+    c.fillRect(-4 * s, -12 * s, 8 * s, 22 * s); c.restore();
+    c.strokeStyle = '#e8eef8'; c.lineWidth = 1.8 * s;
+    for (const ox of [-17, -13]) { c.beginPath(); c.moveTo(cx + ox * s, cy - 12 * s); c.lineTo(cx + (ox - 3) * s, cy - 24 * s); c.stroke(); }
   }
   // cloak / body
   const body = c.createLinearGradient(cx, cy - 14 * s, cx, cy + 24 * s);
@@ -186,7 +240,9 @@ export function drawUnit(c, u, cx, cy, s = 1, t = 0, opts = {}) {
   c.quadraticCurveTo(cx + 17 * s, cy - 8 * s, cx + 15 * s, cy + 23 * s);
   c.quadraticCurveTo(cx, cy + 27 * s, cx - 15 * s, cy + 23 * s);
   c.closePath(); c.fill();
-  c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1.6 * s; c.stroke();
+  c.strokeStyle = 'rgba(8,6,18,0.85)'; c.lineWidth = 3 * s; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 1.6 * s;
+  c.beginPath(); c.moveTo(cx - 13 * s, cy + 18 * s); c.quadraticCurveTo(cx - 15 * s, cy - 8 * s, cx - 7 * s, cy - 14 * s); c.stroke();
   // belt + chest emblem
   c.fillStyle = hero ? GOLD : '#1c1026'; c.fillRect(cx - 12 * s, cy + 6 * s, 24 * s, 4.4 * s);
   c.fillStyle = hero ? '#fff7d6' : '#ff4d6d';
@@ -270,22 +326,49 @@ export function drawUnit(c, u, cx, cy, s = 1, t = 0, opts = {}) {
   }
   if (u.guard > 0) { c.strokeStyle = 'rgba(120,200,255,0.9)'; c.lineWidth = 2.6 * s; c.beginPath(); c.arc(cx, cy - 6 * s, 26 * s, 0, 7); c.stroke(); }
   if (opts.dim) { c.fillStyle = 'rgba(10,14,30,0.45)'; c.beginPath(); c.ellipse(cx, cy - 8 * s, 24 * s, 34 * s, 0, 0, 7); c.fill(); }
+  if (u.poison > 0) { c.fillStyle = '#7ed957'; c.beginPath(); c.arc(cx + 18 * s, cy - 34 * s, 5.5 * s, 0, 7); c.fill(); txt(c, '☠', cx + 18 * s, cy - 34 * s, 8 * s, '#12300f', 'center', 900); }
+  if (u.slow > 0) { c.fillStyle = '#9fd8ff'; c.beginPath(); c.arc(cx - 18 * s, cy - 34 * s, 5.5 * s, 0, 7); c.fill(); txt(c, '❄', cx - 18 * s, cy - 34 * s, 8 * s, '#10304a', 'center', 900); }
+  c.restore();
 }
 
-function drawUnitLabel(c, u, cx, cy, s) {
-  const label = u.boss ? `VORATH · BOSS · ${u.hp}` : `${shortName(u)} · ${u.hp}`;
-  c.font = `800 ${u.boss ? 13 : 11}px "Segoe UI", system-ui, sans-serif`;
-  const w = Math.max(c.measureText(label).width + 14, 46 * s);
-  const ly = cy - (u.boss ? 86 : 58) * s;
-  cx = Math.max(GX + w / 2 + 2, Math.min(GX + W * TILE - w / 2 - 2, cx));
-  c.fillStyle = 'rgba(8,12,26,0.82)'; rr(c, cx - w / 2, ly - 10, w, 20, 6); c.fill();
-  c.strokeStyle = u.side === 'hero' ? GOLD : '#ff5c7a'; c.lineWidth = 1.4; c.stroke();
-  txt(c, label, cx, ly, u.boss ? 13 : 11, '#fff', 'center', 800);
-  // HP bar under label
+// Anti-overlap label layout: every nameplate gets a rect, collisions are
+// pushed apart (vertically first, then horizontally) and clamped to the board.
+export function layoutLabels(units, posOf) {
+  const items = units.map((u) => {
+    const { cx, cy, s } = posOf(u);
+    const label = u.boss ? `VORATH · BOSS · ${u.hp}` : `${shortName(u)} · ${u.hp}`;
+    const w = u.boss ? 148 : Math.max(58, label.length * 6.6 + 14);
+    return { u, label, w, h: 30, x: cx, y: cy - (u.boss ? 148 : 76) };
+  });
+  for (let iter = 0; iter < 60; iter++) {
+    let moved = false;
+    for (const it of items) {
+      it.x = Math.max(GX + it.w / 2 + 2, Math.min(GX + W * TILE - it.w / 2 - 2, it.x));
+      it.y = Math.max(GY + 16, Math.min(GY + H * TILE - 20, it.y));
+    }
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j];
+      const ox = (a.w + b.w) / 2 + 3 - Math.abs(a.x - b.x);
+      const oy = (a.h + b.h) / 2 + 2 - Math.abs(a.y - b.y);
+      if (ox > 0 && oy > 0) {
+        moved = true;
+        if (oy <= ox) { const d = oy / 2 + 0.5, dir = a.y <= b.y ? -1 : 1; a.y += dir * d; b.y -= dir * d; }
+        else { const d = ox / 2 + 0.5, dir = a.x <= b.x ? -1 : 1; a.x += dir * d; b.x -= dir * d; }
+      }
+    }
+    if (!moved) break;
+  }
+  return new Map(items.map((it) => [it.u.id, it]));
+}
+function drawUnitLabel(c, it) {
+  const u = it.u, cx = it.x, ly = it.y, w = it.w;
+  c.fillStyle = 'rgba(8,12,26,0.88)'; rr(c, cx - w / 2, ly - 11, w, 22, 6); c.fill();
+  c.strokeStyle = u.side === 'hero' ? GOLD : '#ff5c7a'; c.lineWidth = u.boss ? 2.2 : 1.5; c.stroke();
+  txt(c, it.label, cx, ly, u.boss ? 14.5 : 11.5, '#fff', 'center', 900);
   const bw = w - 8, frac = Math.max(0, u.hp / u.maxHp);
-  c.fillStyle = 'rgba(0,0,0,0.65)'; rr(c, cx - bw / 2, ly + 12, bw, 6, 3); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.65)'; rr(c, cx - bw / 2, ly + 13, bw, 6, 3); c.fill();
   c.fillStyle = frac > 0.5 ? '#57d977' : frac > 0.25 ? '#f2c14e' : '#ff4d4d';
-  if (frac > 0) { rr(c, cx - bw / 2, ly + 12, bw * frac, 6, 3); c.fill(); }
+  if (frac > 0) { rr(c, cx - bw / 2, ly + 13, bw * frac, 6, 3); c.fill(); }
 }
 
 // --- Battle screen -------------------------------------------------------------
@@ -304,7 +387,7 @@ function topStrip(c, view) {
   c.fillStyle = 'rgba(10,16,36,0.94)'; c.fillRect(0, 0, VW, 56);
   c.fillStyle = GOLD; c.fillRect(0, 56, VW, 2.5);
   txt(c, 'DAWNBANNER', 14, 19, 20, GOLD, 'left', 900);
-  txt(c, state.mission.name, 14, 41, 11.5, INK, 'left', 700);
+  txt(c, state.mission.name, 14, 41, 10.5, INK, 'left', 700);
   // Turn order as named cards: who acts, how fast, how hurt — readable at a glance.
   txt(c, 'TURN ORDER · SPD →', 196, 10, 9, DIM, 'left', 800);
   const order = turnOrder(state);
@@ -415,31 +498,42 @@ function drawOverlays(c, view) {
   }
 }
 
+function contentStrip(c, view) {
+  const y = 626;
+  c.fillStyle = 'rgba(10,16,36,0.96)'; rr(c, 14, y, 744, 20, 6); c.fill();
+  c.strokeStyle = LINE; c.lineWidth = 1.2; c.stroke();
+  const relics = (view.save && view.save.relics) ? view.save.relics.length : 0;
+  txt(c, `6 MISSIONS · 6 CLASSES · 18 SKILLS · 12 RELICS · 8 FOE TYPES · ENDLESS SKIRMISH${relics ? ` · RELICS OWNED ${relics}` : ' · RELIC DRAFT AFTER EVERY VICTORY'}`,
+    386, y + 10.5, 11.5, '#ffe9a8', 'center', 900);
+}
 function bottomStrip(c, view) {
-  const y = 632, u = view.selected, state = view.state;
+  contentStrip(c, view);
+  const y = 650, u = view.selected, state = view.state;
   if (u && u.side === 'hero') {
     const aura = auraBonus(state, u);
     const dmg = u.atk + aura.atk;
     const cards = [
-      ['attack', '1 · ATTACK', `${dmg} dmg · range ${u.rMin === u.rMax ? u.rMin : u.rMin + '-' + u.rMax}${aura.atk ? ' · aura +' + aura.atk : ''}`, !u.acted, '#7a2a1e'],
-      ['skill', `2 · ${u.skill.toUpperCase()}`, u.cd > 0 ? `cooldown ${u.cd} round(s)` : u.skillDesc, !u.acted && u.cd === 0, '#4a2a7a'],
-      ['plant', '3 · PLANT BANNER', u.planted ? 'banner planted: +4/+3 r3' : 'aura +4/+3 · radius 3', !u.acted && !u.planted, '#7a5a0a'],
-      ['wait', '4 · WAIT', u.acted ? 'already acted' : `hold · move ${u.move} · spd ${u.spd}`, !u.acted, '#243a5e'],
+      ['attack', '1·ATTACK', `${dmg} dmg rng ${u.rMin === u.rMax ? u.rMin : u.rMin + '-' + u.rMax}${aura.atk ? ' aura+' + aura.atk : ''}`, !u.acted, '#7a2a1e'],
+      ['skill', `2·${u.skill.toUpperCase()}`, u.cd > 0 ? `cooldown ${u.cd}` : u.skillDesc, !u.acted && u.cd === 0, '#4a2a7a'],
+      ['skill2', `3·${u.skill2.toUpperCase()}`, u.cd2 > 0 ? `cooldown ${u.cd2}` : u.skill2Desc, !u.acted && u.cd2 === 0, '#5a2a5e'],
+      ['skill3', `4·${u.skill3.toUpperCase()}`, u.cd3 > 0 ? `cooldown ${u.cd3}` : u.skill3Desc, !u.acted && u.cd3 === 0, '#2a4a7a'],
+      ['plant', '5·PLANT', u.planted ? 'planted +4/+3 r3' : 'banner aura +4/+3 r3', !u.acted && !u.planted, '#7a5a0a'],
+      ['wait', '6·WAIT', u.acted ? 'already acted' : `hold mov ${u.move} spd ${u.spd}`, !u.acted, '#243a5e'],
     ];
     cards.forEach(([id, title, desc, enabled, bg], i) => {
-      const x = 14 + i * 187, w = 181, h = 74;
-      c.fillStyle = enabled ? bg : '#161e33'; rr(c, x, y, w, h, 10); c.fill();
+      const x = 14 + i * 125, w = 119, h = 62;
+      c.fillStyle = enabled ? bg : '#161e33'; rr(c, x, y, w, h, 9); c.fill();
       c.strokeStyle = enabled ? GOLD : LINE; c.lineWidth = enabled ? 2.2 : 1.4; c.stroke();
-      txt(c, title, x + 12, y + 19, title.length > 18 ? 13.5 : 15.5, enabled ? '#fff' : DIM, 'left', 900);
-      wrap(c, desc, x + 12, y + 42, w - 22, 11.5, enabled ? '#ffeec2' : DIM);
+      txt(c, title, x + 8, y + 14, title.length > 14 ? 10.5 : 12, enabled ? '#fff' : DIM, 'left', 900);
+      wrap(c, desc, x + 8, y + 30, w - 15, 10, enabled ? '#ffeec2' : DIM);
       if (enabled) btn(id, x, y, w, h);
     });
     return;
   }
-  c.fillStyle = 'rgba(10,16,36,0.94)'; rr(c, 14, y, 744, 74, 10); c.fill();
+  c.fillStyle = 'rgba(10,16,36,0.94)'; rr(c, 14, y, 744, 62, 10); c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 2; c.stroke();
-  txt(c, u ? `⚠ ${shortName(u)} — ${view.intentForSelected || ''}` : 'BANNER AURA +3 ATK / +2 DEF', 32, y + 24, 17, '#ffb3c0', 'left', 900);
-  txt(c, view.message || 'Click a hero: blue = move, red ring = attack range, red hatch = foe threat.', 32, y + 52, 13, INK, 'left', 600);
+  txt(c, u ? `⚠ ${shortName(u)} — ${view.intentForSelected || ''}` : 'BANNER AURA +3 ATK / +2 DEF', 32, y + 20, 16, '#ffb3c0', 'left', 900);
+  txt(c, view.message || 'Click a hero: blue = move, red ring = attack range, red hatch = foe threat.', 32, y + 44, 12.5, INK, 'left', 600);
 }
 
 function panelCard(c, x, y, w, h, title) {
@@ -456,7 +550,7 @@ function drawPanel(c, view) {
   if (u) {
     c.fillStyle = u.side === 'hero' ? '#24355f' : '#3d1e33'; rr(c, PX + 12, y + 12, 96, 96, 10); c.fill();
     c.strokeStyle = u.side === 'hero' ? GOLD : '#ff5c7a'; c.lineWidth = 2; c.stroke();
-    drawUnit(c, u, PX + 60, y + 72, u.boss ? 1.0 : 1.2, view.time, { still: true });
+    drawUnit(c, u, PX + 60, y + 82, u.boss ? 0.78 : 1.12, view.time, { still: true });
     txt(c, u.boss ? 'VORATH' : u.name.toUpperCase(), PX + 122, y + 24, 23, '#fff', 'left', 900);
     txt(c, u.boss ? 'Eater of Dawn · BOSS' : `${u.cls}${u.side === 'hero' ? ' · Lv ' + u.level : ' · foe'}`, PX + 122, y + 47, 13.5, GOLD, 'left', 800);
     const aura = auraBonus(state, u);
@@ -476,6 +570,8 @@ function drawPanel(c, view) {
     });
     const tags = [];
     if (u.guard > 0) tags.push([`GUARD +${u.guard} DEF`, '#1e5a7a']);
+    if (u.poison > 0) tags.push([`POISON ${u.poison}r`, '#2e6b22']);
+    if (u.slow > 0) tags.push([`SLOWED ${u.slow}r`, '#1e4a7a']);
     if (u.critNext) tags.push(['CRIT NEXT', '#7a5a0a']);
     if (u.planted) tags.push(['BANNER PLANTED', '#8a5f0a']);
     if (u.side === 'hero' && u.acted) tags.push(['ACTED', '#3a3f52']);
@@ -483,7 +579,7 @@ function drawPanel(c, view) {
     let tx = PX + 14;
     for (const [label, bg] of tags) { const w = pill(c, label, tx + 40, y + 130, bg, '#fff', 11); tx += w + 8; }
     if (!tags.length) {
-      txt(c, u.skill ? `✦ ${u.skill}${u.cd > 0 ? ` · cooldown ${u.cd}` : ' READY'} — key 2` : (view.intentForSelected || ''), PX + 14, y + 130, 12.5, u.skill ? '#c792ff' : '#ffb3c0', 'left', 800);
+      txt(c, u.skill ? `✦ 2 ${u.skill}${u.cd > 0 ? ' cd' + u.cd : ''} · 3 ${u.skill2}${u.cd2 > 0 ? ' cd' + u.cd2 : ''} · 4 ${u.skill3}${u.cd3 > 0 ? ' cd' + u.cd3 : ''}` : (view.intentForSelected || ''), PX + 14, y + 130, 12, u.skill ? '#c792ff' : '#ffb3c0', 'left', 800);
     }
   }
   y += 158;
@@ -564,24 +660,41 @@ function wrap(c, s, x, y, maxW, size, color) {
   if (line) txt(c, line.trim(), x, ly, size, color, 'left', 600);
 }
 
-function drawIntents(c, view) {
+function drawIntents(c, view, labelLayout) {
+  const placed = [...(labelLayout ? labelLayout.values() : [])].map((it) => ({ x: it.x, y: it.y, w: it.w, h: 32 }));
   for (const intent of view.intents || []) {
     const cx = tileCX(intent.foe.x), cy = tileCY(intent.foe.y);
+    const label = intent.forecast && intent.target
+      ? `⚠ ${intent.forecast.dmg}→${intent.target.name} ${intent.forecast.hit}%`
+      : intent.nearest ? `→ hunts ${intent.nearest.name}` : null;
+    if (!label) continue;
     if (intent.forecast && intent.target) {
-      const x1 = cx, y1 = cy - 20;
-      const x2 = tileCX(intent.target.x), y2 = tileCY(intent.target.y) - 20;
-      const mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 36;
-      c.strokeStyle = 'rgba(255,70,90,0.92)'; c.lineWidth = 3; c.setLineDash([8, 6]);
+      const x1 = cx, y1 = cy - 24;
+      const x2 = tileCX(intent.target.x), y2 = tileCY(intent.target.y) - 24;
+      const mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 40;
+      c.strokeStyle = 'rgba(255,70,90,0.85)'; c.lineWidth = 3; c.setLineDash([8, 6]);
       c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(mx, my, x2, y2); c.stroke();
       c.setLineDash([]);
       const ang = Math.atan2(y2 - my, x2 - mx);
       c.fillStyle = '#ff465a'; c.beginPath();
       c.moveTo(x2, y2); c.lineTo(x2 - Math.cos(ang - 0.45) * 14, y2 - Math.sin(ang - 0.45) * 14);
       c.lineTo(x2 - Math.cos(ang + 0.45) * 14, y2 - Math.sin(ang + 0.45) * 14); c.closePath(); c.fill();
-      pill(c, `⚠ ${intent.forecast.dmg}→${intent.target.name} ${intent.forecast.hit}%`, Math.max(GX + 52, Math.min(GX + W * TILE - 52, cx)), cy + 40, 'rgba(150,20,40,0.96)', '#fff', 10.5);
-    } else if (intent.nearest) {
-      pill(c, `→ hunts ${intent.nearest.name}`, Math.max(GX + 52, Math.min(GX + W * TILE - 52, cx)), cy + 40, 'rgba(58,32,74,0.92)', '#e8d8ff', 10);
     }
+    c.font = '800 10.5px "Segoe UI", system-ui, sans-serif';
+    const w = c.measureText(label).width + 14;
+    let px = Math.max(GX + w / 2 + 2, Math.min(GX + W * TILE - w / 2 - 2, cx));
+    let py = cy + 42;
+    for (let iter = 0; iter < 40; iter++) {
+      py = Math.max(GY + 14, Math.min(GY + H * TILE - 12, py));
+      px = Math.max(GX + w / 2 + 2, Math.min(GX + W * TILE - w / 2 - 2, px));
+      const hit = placed.find((r) => Math.abs(r.x - px) < (r.w + w) / 2 + 2 && Math.abs(r.y - py) < (r.h + 20) / 2 + 2);
+      if (!hit) break;
+      py = hit.y + (r_h(hit) / 2) + 13;
+      if (py > GY + H * TILE - 12) { py = hit.y - r_h(hit) / 2 - 13; px += (px >= hit.x ? 1 : -1) * 26; }
+    }
+    function r_h(r) { return r.h; }
+    placed.push({ x: px, y: py, w, h: 20 });
+    pill(c, label, px, py, intent.forecast ? 'rgba(150,20,40,0.96)' : 'rgba(58,32,74,0.94)', '#fff', 10.5);
   }
 }
 
@@ -596,17 +709,18 @@ export function drawBattle(c, view) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawTile(c, state, x, y, view.time);
   drawOverlays(c, view);
   const units = alive(state).slice().sort((a, b) => a.y - b.y);
-  for (const u of units) {
+  const posOf = (u) => {
     const off = (view.anim && view.anim.get(u.id)) || { x: 0, y: 0 };
-    const s = u.boss ? 1.62 : 1.14;
-    drawUnit(c, u, tileCX(u.x) + off.x, tileCY(u.y) + 6 + off.y, s, view.time,
+    return { cx: tileCX(u.x) + off.x, cy: tileCY(u.y) + 8 + off.y, s: u.boss ? 2.18 : 1.32 };
+  };
+  for (const u of units) {
+    const { cx, cy, s } = posOf(u);
+    drawUnit(c, u, cx, cy, s, view.time,
       { dim: u.side === 'hero' && u.acted && state.phase === 'player' });
   }
-  for (const u of units) {
-    const off = (view.anim && view.anim.get(u.id)) || { x: 0, y: 0 };
-    drawUnitLabel(c, u, tileCX(u.x) + off.x, tileCY(u.y) + 6 + off.y, u.boss ? 1.62 : 1.14);
-  }
-  drawIntents(c, view);
+  const labelLayout = layoutLabels(units, posOf);
+  for (const u of units) drawUnitLabel(c, labelLayout.get(u.id));
+  drawIntents(c, view, labelLayout);
   if (surgeIn(state) === 1 && state.phase === 'player' && !state.over) {
     c.fillStyle = 'rgba(122,58,8,0.94)'; rr(c, GX + 92, GY + 8, W * TILE - 184, 34, 9); c.fill();
     c.strokeStyle = '#ffd94d'; c.lineWidth = 2.2; c.stroke();
@@ -655,7 +769,7 @@ export function drawCampaign(c, view) {
   c.fillStyle = 'rgba(8,12,28,0.35)'; c.fillRect(0, 545, VW, VH - 545);
   txt(c, 'DAWNBANNER', VW / 2, 62, 58, '#fff7d6', 'center', 900);
   txt(c, '— Shrine of the First Light —', VW / 2, 104, 20, GOLD, 'center', 800);
-  txt(c, '6 heroes · 6 missions · every banner is a weapon: allies in its gold aura gain +3 ATK / +2 DEF', VW / 2, 134, 15, INK, 'center', 700);
+  txt(c, '6 MISSIONS · 6 CLASSES · 18 SKILLS · 12 RELICS · 8 FOE TYPES — every banner is a weapon: gold aura +3 ATK / +2 DEF', VW / 2, 134, 15.5, INK, 'center', 800);
   // mission path nodes
   const nodes = [[190, 452], [360, 392], [520, 438], [680, 372], [840, 428], [1020, 352]];
   c.strokeStyle = 'rgba(255,240,200,0.85)'; c.lineWidth = 4; c.setLineDash([10, 9]);
@@ -699,7 +813,7 @@ export function drawCampaign(c, view) {
     txt(c, base.name, x + 44, y + 4, 14, '#fff', 'left', 900);
     txt(c, base.cls, x + 44, y + 22, 11.5, DIM, 'left', 700);
   });
-  txt(c, `Party XP ${view.save.xp} · Lv ${view.partyLevel}`, 40, 578, 14, GOLD, 'left', 900);
+  txt(c, `Party XP ${view.save.xp} · Lv ${view.partyLevel} · Relics ${(view.save.relics || []).length}/12`, 40, 578, 14, GOLD, 'left', 900);
   txt(c, 'Click a node · Enter · M mute', 40, 600, 12, DIM, 'left', 600);
   wrap(c, 'Plant banners to hold ground. Flank for +4. Read the red intent arrows before you end the turn.', 40, 626, 182, 12.5, DIM);
 }
@@ -715,13 +829,13 @@ export function drawUpgrade(c, view) {
   txt(c, view.upgradeTitle || '', VW / 2, 122, 18, INK, 'center', 700);
   txt(c, '★'.repeat(view.stars) + '☆'.repeat(3 - view.stars), VW / 2, 162, 36, GOLD, 'center', 900);
   txt(c, view.upgradeStats || '', VW / 2, 198, 15, DIM, 'center', 700);
-  txt(c, 'Choose 1 blessing for the whole party (keys 1-3):', VW / 2, 240, 17, '#fff', 'center', 800);
+  txt(c, 'RELIC DRAFT — choose 1 of 3 relics for the whole party (keys 1-3). Half are tradeoffs:', VW / 2, 240, 17, '#fff', 'center', 800);
   (view.upgradeChoices || []).forEach((up, i) => {
     const x = 190 + i * 310, y = 272, w = 280, h = 210;
     const sel = view.upgradeSel === i;
     c.fillStyle = sel ? '#2a3d6e' : PANEL; rr(c, x, y, w, h, 14); c.fill();
     c.strokeStyle = sel ? '#fff' : GOLD; c.lineWidth = sel ? 3.6 : 2.2; c.stroke();
-    txt(c, ['⚔', '🛡', '☀'][i] || '✦', x + w / 2, y + 52, 44, GOLD, 'center', 900);
+    txt(c, up.icon || '✦', x + w / 2, y + 52, 44, GOLD, 'center', 900);
     txt(c, up.name, x + w / 2, y + 104, 19, '#fff', 'center', 900);
     wrap(c, up.desc, x + 28, y + 136, w - 56, 14, INK);
     pill(c, `press ${i + 1}`, x + w / 2, y + h - 26, '#8a5f0a', '#fff', 12);

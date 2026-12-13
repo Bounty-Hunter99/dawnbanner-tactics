@@ -23,7 +23,7 @@ function loadSave() {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (s && s.partyMods) return s;
   } catch { /* fresh save */ }
-  return { unlocked: 0, stars: {}, xp: 0, wave: 1, partyMods: {} };
+  return { unlocked: 0, stars: {}, xp: 0, wave: 1, partyMods: {}, relics: [] };
 }
 const save = loadSave();
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } }
@@ -36,7 +36,7 @@ const view = {
   stars: 0, upgradeTitle: '', upgradeStats: '', canUndo: false, cursorTerrain: null,
   intentForSelected: '', partyLevel: levelForXp(save.xp),
 };
-let mode = 'idle'; // idle | skill
+let mode = 'idle'; // idle | skill | skill2 | skill3
 let reach = null, undoSnap = null, busy = false, rng = mulberry(Date.now() % 100000);
 let pendingUpgradeNext = null; // {type:'mission',idx} | {type:'skirmish',wave}
 
@@ -150,7 +150,8 @@ function finishBattle() {
       view.upgradeTitle = `Skirmish wave ${pendingUpgradeNext?.wave} survived`;
     }
     view.upgradeStats = `${state.kills} foes felled · +${xpGain} party XP · party Lv ${view.partyLevel}`;
-    const pool = UPGRADES.slice();
+    save.relics = save.relics || [];
+    const pool = UPGRADES.filter((up) => !save.relics.includes(up.id));
     view.upgradeChoices = [];
     const r = mulberry(save.xp + state.round * 31);
     while (view.upgradeChoices.length < 3 && pool.length) {
@@ -234,36 +235,110 @@ function doPlant(u) {
   sfx.plant();
   afterAction(u);
 }
-function enterSkillMode(u) {
-  if (!u || u.side !== 'hero' || u.acted || u.cd > 0 || busy) return;
-  mode = 'skill'; view.preview = null;
+function skillInfo(u, which) {
+  if (which === 'skill2') return { name: u.skill2, desc: u.skill2Desc, cd: u.cd2 };
+  if (which === 'skill3') return { name: u.skill3, desc: u.skill3Desc, cd: u.cd3 };
+  return { name: u.skill, desc: u.skillDesc, cd: u.cd };
+}
+function enterSkillMode(u, which = 'skill') {
+  if (!u || u.side !== 'hero' || u.acted || busy) return;
+  const info = skillInfo(u, which);
+  if (!info.name || info.cd > 0) return;
+  mode = which; view.preview = null;
   const state = view.state;
-  if (u.kind === 'knight') view.skillTiles = [{ x: u.x, y: u.y }];
-  else if (u.kind === 'archer') view.skillTiles = alive(state, 'foe')
-    .filter((f) => { const d = manhattan(u, f); return d >= 2 && d <= 4; }).map((f) => ({ x: f.x, y: f.y }));
-  else if (u.kind === 'mage') view.skillTiles = [];
-  else if (u.kind === 'cleric') view.skillTiles = alive(state, 'hero')
-    .filter((a) => manhattan(u, a) <= 3).map((a) => ({ x: a.x, y: a.y }));
-  else if (u.kind === 'rogue') {
-    view.skillTiles = [];
+  const foesIn = (lo, hi) => alive(state, 'foe').filter((f) => { const d = manhattan(u, f); return d >= lo && d <= hi; }).map((f) => ({ x: f.x, y: f.y }));
+  const alliesIn = (hi) => alive(state, 'hero').filter((a) => manhattan(u, a) <= hi).map((a) => ({ x: a.x, y: a.y }));
+  const tilesIn = (lo, hi, freeOnly = false) => {
+    const out = [];
     for (let y = 0; y < 9; y++) for (let x = 0; x < 12; x++) {
-      if (manhattan(u, { x, y }) <= 4 && !unitAt(state, x, y) && isFinite(terrainAt(state, x, y).cost)) view.skillTiles.push({ x, y });
+      const d = manhattan(u, { x, y });
+      if (d >= lo && d <= hi && isFinite(terrainAt(state, x, y).cost) && (!freeOnly || !unitAt(state, x, y))) out.push({ x, y });
     }
-  } else if (u.kind === 'lancer') view.skillTiles = alive(state, 'foe')
-    .filter((f) => manhattan(u, f) === 1).map((f) => ({ x: f.x, y: f.y }));
-  if (u.kind === 'mage') {
-    view.skillTiles = [];
-    for (let y = 0; y < 9; y++) for (let x = 0; x < 12; x++) {
-      if (manhattan(u, { x, y }) <= 3 && manhattan(u, { x, y }) >= 1) view.skillTiles.push({ x, y });
-    }
+    return out;
+  };
+  if (which === 'skill') {
+    if (u.kind === 'knight') view.skillTiles = [{ x: u.x, y: u.y }];
+    else if (u.kind === 'archer') view.skillTiles = foesIn(2, 4);
+    else if (u.kind === 'mage') view.skillTiles = tilesIn(1, 3);
+    else if (u.kind === 'cleric') view.skillTiles = alliesIn(3);
+    else if (u.kind === 'rogue') view.skillTiles = tilesIn(1, 4, true);
+    else if (u.kind === 'lancer') view.skillTiles = foesIn(1, 1);
+  } else if (which === 'skill2') {
+    if (u.kind === 'knight' || u.kind === 'cleric') view.skillTiles = [{ x: u.x, y: u.y }];
+    else if (u.kind === 'archer') view.skillTiles = foesIn(2, 3);
+    else if (u.kind === 'mage') view.skillTiles = [{ x: u.x, y: u.y }];
+    else view.skillTiles = foesIn(1, u.kind === 'cleric' ? 2 : 1);
+    if (u.kind === 'cleric') view.skillTiles = foesIn(1, 2);
+    if (u.kind === 'lancer') view.skillTiles = [{ x: u.x, y: u.y }];
+  } else { // skill3
+    if (u.kind === 'knight' || u.kind === 'rogue') view.skillTiles = u.kind === 'knight' ? foesIn(1, 1) : [{ x: u.x, y: u.y }];
+    else if (u.kind === 'archer') view.skillTiles = tilesIn(2, 4);
+    else if (u.kind === 'mage' || u.kind === 'lancer') view.skillTiles = tilesIn(1, 3, true);
+    else if (u.kind === 'cleric') view.skillTiles = [{ x: u.x, y: u.y }];
   }
-  view.message = `✦ ${u.skill}: ${u.skillDesc} Click a violet tile (Esc cancels).`;
+  view.message = `✦ ${info.name}: ${info.desc} Click a violet tile (Esc cancels).`;
   sfx.select();
 }
-function doSkill(u, t) {
+function hurtFoe(u, foe, dmg, label) {
+  const state = view.state;
+  foe.hp = Math.max(0, foe.hp - dmg);
+  floater(foe, `-${dmg} ${label}`, '#e0aaff', 20);
+  burst(tileCX(foe.x), tileCY(foe.y), '#c792ff', 14);
+  if (foe.hp <= 0) { state.kills++; state.xpEarned += foe.xp; state.log.push(`${u.name}'s ${label} fells ${foe.name}.`); }
+}
+function doSkill(u, t, which = 'skill') {
   const state = view.state;
   const target = unitAt(state, t.x, t.y);
-  u.cd = u.cdMax;
+  const info = skillInfo(u, which);
+  if (which === 'skill2') u.cd2 = u.cd2Max; else if (which === 'skill3') u.cd3 = u.cd3Max; else u.cd = u.cdMax;
+  const done = () => { mode = 'idle'; view.skillTiles = []; afterAction(u); };
+  const stay = (msg) => { mode = 'idle'; view.skillTiles = []; refreshIntents(); selectUnit(u); view.message = msg; };
+  if (which === 'skill2') {
+    if (u.kind === 'knight') {
+      for (const a of alive(state, 'hero')) if (manhattan(u, a) <= 1) { a.hp = Math.min(a.maxHp, a.hp + 6); a.guard = Math.max(a.guard, 2); }
+      state.log.push(`${u.name}'s Rally Cry: line heals 6, +2 DEF.`); floater(u, 'RALLY +6 HP', '#7ed957', 19); sfx.heal();
+    } else if (u.kind === 'archer' && target) {
+      target.slow = 2; state.log.push(`${u.name} pins ${target.name} — SLOWED, move -2.`); hurtFoe(u, target, 6, 'PINNED'); sfx.skill();
+    } else if (u.kind === 'mage') {
+      for (const foe of alive(state, 'foe')) if (manhattan(u, foe) === 1) { foe.slow = 2; hurtFoe(u, foe, 7, 'FROST'); }
+      state.log.push(`${u.name}'s Frost Nova slows every adjacent foe.`); sfx.crit();
+    } else if (u.kind === 'cleric' && target) {
+      state.log.push(`${u.name} purges ${target.name} with first light.`); hurtFoe(u, target, 10, 'PURGE'); sfx.skill();
+    } else if (u.kind === 'rogue' && target) {
+      target.poison = 2; state.log.push(`${u.name} poisons ${target.name} — 4 damage a round.`); hurtFoe(u, target, 7, 'POISON'); sfx.skill();
+    } else if (u.kind === 'lancer') {
+      for (const foe of alive(state, 'foe')) if (manhattan(u, foe) === 1) hurtFoe(u, foe, 8, 'SWEEP');
+      state.log.push(`${u.name} sweeps the banner through every adjacent foe.`); sfx.crit();
+    } else { u.cd2 = 0; return; }
+    done(); return;
+  }
+  if (which === 'skill3') {
+    if (u.kind === 'knight' && target) {
+      hurtFoe(u, target, 9, 'SLAM');
+      const dx = Math.sign(target.x - u.x), dy = Math.sign(target.y - u.y);
+      const nx = target.x + dx, ny = target.y + dy;
+      if (target.hp > 0 && nx >= 0 && nx < 12 && ny >= 0 && ny < 9 && !unitAt(state, nx, ny) && isFinite(terrainAt(state, nx, ny).cost)) { target.x = nx; target.y = ny; }
+      state.log.push(`${u.name}'s Dawn Slam shoves ${target.name} back.`); sfx.crit();
+    } else if (u.kind === 'archer') {
+      for (const foe of alive(state, 'foe')) if (Math.abs(foe.x - t.x) <= 1 && Math.abs(foe.y - t.y) <= 1) hurtFoe(u, foe, 6, 'RAIN');
+      state.log.push(`${u.name}'s Arrow Rain falls in a 3x3.`); sfx.crit();
+    } else if (u.kind === 'mage' || u.kind === 'lancer') {
+      u.x = t.x; u.y = t.y; u.moved = true;
+      if (u.kind === 'lancer') u.guard = Math.max(u.guard, 3);
+      state.log.push(`${u.name} ${u.kind === 'mage' ? 'blinks' : 'vaults'} across the field — still to act.`);
+      floater(u, info.name.toUpperCase(), '#5ee0d2', 18); sfx.skill();
+      stay(`${u.name} can still strike after ${info.name}.`); return;
+    } else if (u.kind === 'cleric') {
+      for (const a of alive(state, 'hero')) if (manhattan(u, a) <= 1) { a.hp = Math.min(a.maxHp, a.hp + 4); a.guard = Math.max(a.guard, 3); }
+      state.log.push(`${u.name}'s Sanctuary: +4 HP, +3 DEF to the line.`); floater(u, 'SANCTUARY', '#ffe9a8', 19); sfx.heal();
+    } else if (u.kind === 'rogue') {
+      u.guard = Math.max(u.guard, 4); u.critNext = true;
+      state.log.push(`${u.name} vanishes in smoke — +4 DEF, next strike crits.`); floater(u, 'SMOKE VEIL', '#5ee0d2', 18); sfx.skill();
+      stay(`${u.name} can still strike — guaranteed crit, +4 DEF.`); return;
+    } else { u.cd3 = 0; return; }
+    done(); return;
+  }
+  // signature skill (unchanged from v2)
   if (u.kind === 'knight') {
     u.guard = 4;
     for (const a of alive(state, 'hero')) if (manhattan(u, a) === 1) a.guard = 4;
@@ -275,12 +350,7 @@ function doSkill(u, t) {
   } else if (u.kind === 'mage') {
     let hitAny = false;
     for (const foe of alive(state, 'foe')) {
-      if (Math.abs(foe.x - t.x) <= 1 && Math.abs(foe.y - t.y) <= 1) {
-        foe.hp = Math.max(0, foe.hp - 9); hitAny = true;
-        floater(foe, '-9 METEOR', '#e0aaff', 21);
-        burst(tileCX(foe.x), tileCY(foe.y), '#c792ff', 18);
-        if (foe.hp <= 0) { state.kills++; state.xpEarned += foe.xp; state.log.push(`Dawn Meteor fells ${foe.name}.`); }
-      }
+      if (Math.abs(foe.x - t.x) <= 1 && Math.abs(foe.y - t.y) <= 1) { hitAny = true; hurtFoe(u, foe, 9, 'METEOR'); }
     }
     state.log.push(hitAny ? `${u.name}'s Dawn Meteor crashes down.` : `${u.name}'s Dawn Meteor scorches empty ground.`);
     sfx.crit();
@@ -293,19 +363,14 @@ function doSkill(u, t) {
     u.x = t.x; u.y = t.y; u.critNext = true; u.moved = true;
     state.log.push(`${u.name} shadowsteps — next strike always crits.`);
     floater(u, 'SHADOWSTEP', '#5ee0d2', 19); burst(tileCX(u.x), tileCY(u.y), '#5ee0d2', 16); sfx.skill();
-    mode = 'idle'; view.skillTiles = [];
-    refreshIntents(); selectUnit(u);
-    view.message = `${u.name} can still strike — guaranteed crit.`;
-    return; // shadowstep does not end the activation
+    stay(`${u.name} can still strike — guaranteed crit.`); return;
   } else if (u.kind === 'lancer' && target) {
     const bonus = u.movedTiles * 2;
     state.log.push(`${u.name}'s Suncharge (+${bonus} from momentum).`);
     doAttack(u, target, { bonusDmg: bonus }); return;
   } else { u.cd = 0; return; }
-  mode = 'idle'; view.skillTiles = [];
-  afterAction(u);
+  done();
 }
-
 function handleTile(t) {
   const state = view.state;
   if (!state || busy || state.phase !== 'player' || state.over) return;
@@ -313,8 +378,8 @@ function handleTile(t) {
   view.cursorTerrain = terrainAt(state, t.x, t.y);
   const clicked = unitAt(state, t.x, t.y);
   const u = view.selected;
-  if (mode === 'skill' && u) {
-    if (view.skillTiles.some((s) => s.x === t.x && s.y === t.y)) { doSkill(u, t); return; }
+  if (mode !== 'idle' && u) {
+    if (view.skillTiles.some((s) => s.x === t.x && s.y === t.y)) { doSkill(u, t, mode); return; }
     mode = 'idle'; view.skillTiles = []; selectUnit(u); return;
   }
   if (u && u.side === 'hero' && !u.acted) {
@@ -341,7 +406,9 @@ function handleButton(id) {
   const u = view.selected;
   if (id === 'attack') view.message = u ? `${u.name}: click a foe in the red ring — forecast prices the strike and the counter.` : '';
   else if (id === 'endturn') enemyPhase();
-  else if (id === 'skill') enterSkillMode(u);
+  else if (id === 'skill') enterSkillMode(u, 'skill');
+  else if (id === 'skill2') enterSkillMode(u, 'skill2');
+  else if (id === 'skill3') enterSkillMode(u, 'skill3');
   else if (id === 'plant' && u && !u.acted && !u.planted) doPlant(u);
   else if (id === 'wait' && u && !u.acted) { view.state.log.push(`${u.name} holds position.`); afterAction(u); }
   else if (id === 'undo') doUndo();
@@ -358,6 +425,8 @@ function chooseUpgrade(i) {
   const up = view.upgradeChoices[i];
   if (!up) return;
   applyUpgrade(save.partyMods, up.id);
+  save.relics = save.relics || [];
+  if (!save.relics.includes(up.id)) save.relics.push(up.id);
   persist(); sfx.heal();
   view.screen = 'campaign';
   view.campaignSel = Math.min(save.unlocked, 5);
@@ -427,13 +496,15 @@ addEventListener('keydown', (e) => {
   }
   else if (k === 'e') { enemyPhase(); return; }
   else if (k === '1') { handleButton('attack'); return; }
-  else if (k === '2' || k === 'q') { enterSkillMode(view.selected); return; }
-  else if (k === '3') { const u = view.selected; if (u && !u.acted && !u.planted) doPlant(u); return; }
-  else if (k === '4') { const u = view.selected; if (u && !u.acted) { view.state.log.push(`${u.name} holds position.`); afterAction(u); } return; }
+  else if (k === '2' || k === 'q') { enterSkillMode(view.selected, 'skill'); return; }
+  else if (k === '3') { enterSkillMode(view.selected, 'skill2'); return; }
+  else if (k === '4') { enterSkillMode(view.selected, 'skill3'); return; }
+  else if (k === '5') { const u = view.selected; if (u && !u.acted && !u.planted) doPlant(u); return; }
+  else if (k === '6') { const u = view.selected; if (u && !u.acted) { view.state.log.push(`${u.name} holds position.`); afterAction(u); } return; }
   else if (k === 'b') { const u = view.selected; if (u && !u.acted && !u.planted) doPlant(u); return; }
   else if (k === 'u') { doUndo(); return; }
   else if (k === 'escape') {
-    if (mode === 'skill') { mode = 'idle'; view.skillTiles = []; selectUnit(view.selected); }
+    if (mode !== 'idle') { mode = 'idle'; view.skillTiles = []; selectUnit(view.selected); }
     else { view.screen = 'campaign'; }
     return;
   } else return;
@@ -484,8 +555,8 @@ function stageBattle({ mission, round, heroes, foes, banners = [], acted = [], g
 function stageCover() { // mission 6, night biome, boss + surge warning
   stageBattle({
     mission: 5, round: 2,
-    heroes: { knight: [3, 6, 29], archer: [2, 7, 24], mage: [5, 5, 19], cleric: [3, 7, 26], rogue: [6, 7, 21], lancer: [4, 4, 27] },
-    foes: [[10, 3, 58], [11, 1, 18], [9, 5, 22], [9, 7, 30], [11, 6, 18], [7, 7, 16], [7, 5, 12]],
+    heroes: { knight: [3, 6, 29], archer: [1, 7, 24], mage: [5, 5, 19], cleric: [2, 5, 26], rogue: [6, 7, 21], lancer: [4, 3, 27] },
+    foes: [[9, 3, 58], [11, 1, 18], [6, 3, 22], [10, 7, 30], [11, 5, 18], [7, 7, 16], [7, 5, 12]],
     banners: [[4, 6, 'knight']], acted: ['knight'],
     log: ['Bram plants the dawn-banner! Aura +4 ATK / +3 DEF, radius 3.',
       'Odile spears the Pale Wraith for 14 (banner aura).',
@@ -552,7 +623,7 @@ else if (shot === 'campaign') {
   view.screen = 'upgrade'; view.stars = 3;
   view.upgradeTitle = '3 · The Broken Bridge cleared in 6 rounds';
   view.upgradeStats = '6 foes felled · +340 party XP · party Lv 3';
-  view.upgradeChoices = [UPGRADES[0], UPGRADES[1], UPGRADES[2]];
+  view.upgradeChoices = [UPGRADES[4], UPGRADES[6], UPGRADES[11]];
   view.upgradeSel = 0;
 }
 
@@ -580,4 +651,4 @@ window.__dawnbanner = {
   view,
 };
 document.getElementById('status').textContent =
-  'Dawnbanner v2: turn-based tactics. Six heroes carry dawn-banners whose gold aura grants allies +3 attack and +2 defense; plant a banner for +4/+3 at radius 3. Every 3rd round a Dawn Surge burns foes inside the aura for 5 and mends heroes inside it. Move on blue tiles, strike foes in the red ring with a fully itemised forecast (base, aura, flank, cover, counter, HP before and after), read named enemy-intent tags and the red threat map, flank for bonus damage, hold the shrine, and defeat Vorath across 6 campaign missions with round limits or endless skirmish waves.';
+  'Dawnbanner v3: turn-based tactics. 6 missions, 6 hero classes with 18 skills (3 each), 12 relics drafted 1-of-3 after every victory (half are tradeoffs), 7 enemy types plus Vorath the boss, endless skirmish. Every hero carries a dawn-banner whose gold aura grants allies +3 attack and +2 defense; plant a banner for +4/+3 at radius 3. Every 3rd round a Dawn Surge burns foes inside the aura for 5 and mends heroes inside it. Poison and slow status effects, flank bonuses, named enemy-intent tags, a red threat map, and a fully itemised forecast (base, aura, flank, cover, counter, HP before and after) on every strike.';
