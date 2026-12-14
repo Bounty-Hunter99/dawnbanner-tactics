@@ -520,7 +520,7 @@ addEventListener('keydown', (e) => {
 // --- Staged screenshot scenes: 4 real battles, 4 missions, 4 biomes ---------
 // Every shot is a live battle state built through the game's own logic:
 // grid, move + range rings, named turn order, forecast, intent tags.
-function stageBattle({ mission, round, heroes, foes, banners = [], acted = [], guard = {}, movedTiles = {}, holdLeft, log, select, preview, message }) {
+function stageBattle({ mission, round, heroes, foes, banners = [], acted = [], guard = {}, movedTiles = {}, holdLeft, log, select, preview, message, combo = 0 }) {
   const state = createBattle(mission, {}, { seed: 4242 + mission });
   state.round = round;
   if (holdLeft !== undefined) state.holdLeft = holdLeft;
@@ -538,6 +538,7 @@ function stageBattle({ mission, round, heroes, foes, banners = [], acted = [], g
     owner.planted = true;
     state.banners.push({ x, y, owner: owner.id });
   }
+  state.combo = combo; state.bestCombo = combo;
   state.log = log;
   view.state = state; view.screen = 'battle'; view.message = message;
   refreshIntents();
@@ -554,14 +555,14 @@ function stageBattle({ mission, round, heroes, foes, banners = [], acted = [], g
 }
 function stageCover() { // mission 6, night biome, boss + surge warning
   stageBattle({
-    mission: 5, round: 2,
-    heroes: { knight: [3, 6, 29], archer: [1, 7, 24], mage: [5, 5, 19], cleric: [2, 5, 26], rogue: [6, 7, 21], lancer: [4, 3, 27] },
+    mission: 5, round: 2, combo: 2,
+    heroes: { knight: [3, 6, 29], archer: [1, 7, 24], mage: [5, 5, 19], cleric: [2, 5, 26], rogue: [6, 7, 21], lancer: [4, 4, 27] },
     foes: [[9, 3, 58], [11, 1, 18], [6, 3, 22], [10, 7, 30], [11, 5, 18], [7, 7, 16], [7, 5, 12]],
     banners: [[4, 6, 'knight']], acted: ['knight'],
     log: ['Bram plants the dawn-banner! Aura +4 ATK / +3 DEF, radius 3.',
       'Odile spears the Pale Wraith for 14 (banner aura).',
       '⚠ Stinger will strike Kett — aura blunts it. Surge next round!',
-      'Solenne lines up the Mauler: forecast says KO, no counter.'],
+      '⚑ OATH COMBO x2 (+2 dmg) · bond Solenne+Odile +2 · Dusk reinforcements R4.'],
     select: 'mage', preview: ['mage', 6],
     message: 'Gold = banner aura · blue = move · red ring = range · red hatch = foe threat.',
   });
@@ -651,4 +652,4 @@ window.__dawnbanner = {
   view,
 };
 document.getElementById('status').textContent =
-  'Dawnbanner v3: turn-based tactics. 6 missions, 6 hero classes with 18 skills (3 each), 12 relics drafted 1-of-3 after every victory (half are tradeoffs), 7 enemy types plus Vorath the boss, endless skirmish. Every hero carries a dawn-banner whose gold aura grants allies +3 attack and +2 defense; plant a banner for +4/+3 at radius 3. Every 3rd round a Dawn Surge burns foes inside the aura for 5 and mends heroes inside it. Poison and slow status effects, flank bonuses, named enemy-intent tags, a red threat map, and a fully itemised forecast (base, aura, flank, cover, counter, HP before and after) on every strike.';
+  'Dawnbanner v4: turn-based tactics. 6 missions, 6 hero classes with 18 skills (3 each), 12 relics drafted 1-of-3 after every victory (half are tradeoffs), 7 enemy types plus Vorath the boss, endless skirmish. Every hero carries a dawn-banner whose gold aura grants allies +3 attack and +2 defense; plant a banner for +4/+3 at radius 3. Every 3rd round a Dawn Surge burns foes inside the aura for 5 and mends heroes inside it. Oath Combo (kills stack +1 damage to +3, a miss breaks it), 3 bond pairs (+2 damage within 2 tiles), dusk reinforcements entering on rounds 4 and 7, poison and slow status effects, flank bonuses, named enemy-intent tags, a red threat map, and a fully itemised forecast (base, aura, flank, cover, counter, HP before and after) on every strike.';

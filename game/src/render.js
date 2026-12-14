@@ -503,7 +503,7 @@ function contentStrip(c, view) {
   c.fillStyle = 'rgba(10,16,36,0.96)'; rr(c, 14, y, 744, 20, 6); c.fill();
   c.strokeStyle = LINE; c.lineWidth = 1.2; c.stroke();
   const relics = (view.save && view.save.relics) ? view.save.relics.length : 0;
-  txt(c, `6 MISSIONS · 6 CLASSES · 18 SKILLS · 12 RELICS · 8 FOE TYPES · ENDLESS SKIRMISH${relics ? ` · RELICS OWNED ${relics}` : ' · RELIC DRAFT AFTER EVERY VICTORY'}`,
+  txt(c, `6 MISSIONS · 18 SKILLS · 12 RELICS · OATH COMBO · 3 BONDS · REINFORCEMENTS R4/R7${relics ? ` · RELICS OWNED ${relics}` : ' · RELIC DRAFT AFTER EVERY VICTORY'}`,
     386, y + 10.5, 11.5, '#ffe9a8', 'center', 900);
 }
 function bottomStrip(c, view) {
@@ -597,6 +597,8 @@ function drawPanel(c, view) {
     const dmgParts = [`ATK ${f.baseAtk}`];
     if (f.auraAtk) dmgParts.push(`+ aura ${f.auraAtk}`);
     if (f.flankBonus) dmgParts.push(`+ flank ${f.flankBonus}`);
+    if (f.bondBonus) dmgParts.push(`+ bond ${f.bondBonus}`);
+    if (f.comboBonus) dmgParts.push(`+ combo ${f.comboBonus}`);
     if (f.bonusDmg) dmgParts.push(`+ skill ${f.bonusDmg}`);
     dmgParts.push(`− DEF ${f.defTotal} (base ${f.defBase}${f.terrainDef ? ' + terrain ' + f.terrainDef : ''}${f.auraDef ? ' + aura ' + f.auraDef : ''}${f.guardDef ? ' + guard ' + f.guardDef : ''})`);
     txt(c, dmgParts.join(' ') + ` = ${f.dmg}`, PX + 14, y + 92, 12.5, INK, 'left', 700);
@@ -725,6 +727,7 @@ export function drawBattle(c, view) {
     c.fillStyle = 'rgba(122,58,8,0.94)'; rr(c, GX + 92, GY + 8, W * TILE - 184, 34, 9); c.fill();
     c.strokeStyle = '#ffd94d'; c.lineWidth = 2.2; c.stroke();
     txt(c, '☀ DAWN SURGE NEXT ROUND — foes in gold aura burn 5 · heroes mend 4', GX + W * TILE / 2, GY + 25, 14.5, '#fff7d6', 'center', 900);
+    if (state.combo) { c.fillStyle='rgba(60,35,0,0.88)'; c.beginPath(); c.roundRect(GX+150, GY+H*TILE-34, 380, 26, 8); c.fill(); txt(c, `⚑ OATH COMBO x${state.combo}  +${Math.min(3,state.combo)} DMG · miss breaks it`, GX + W * TILE / 2, GY + H*TILE - 21, 13.5, '#ffe27a', 'center', 900); }
   }
   // floaters + particles
   for (const f of view.floaters || []) {
@@ -769,7 +772,7 @@ export function drawCampaign(c, view) {
   c.fillStyle = 'rgba(8,12,28,0.35)'; c.fillRect(0, 545, VW, VH - 545);
   txt(c, 'DAWNBANNER', VW / 2, 62, 58, '#fff7d6', 'center', 900);
   txt(c, '— Shrine of the First Light —', VW / 2, 104, 20, GOLD, 'center', 800);
-  txt(c, '6 MISSIONS · 6 CLASSES · 18 SKILLS · 12 RELICS · 8 FOE TYPES — every banner is a weapon: gold aura +3 ATK / +2 DEF', VW / 2, 134, 15.5, INK, 'center', 800);
+  txt(c, '18 SKILLS · 12 RELICS · OATH COMBO · BONDS · REINFORCEMENTS — gold aura +3 ATK / +2 DEF', VW / 2, 134, 15.5, INK, 'center', 800);
   // mission path nodes
   const nodes = [[190, 452], [360, 392], [520, 438], [680, 372], [840, 428], [1020, 352]];
   c.strokeStyle = 'rgba(255,240,200,0.85)'; c.lineWidth = 4; c.setLineDash([10, 9]);

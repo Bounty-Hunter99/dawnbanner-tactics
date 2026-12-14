@@ -5,7 +5,7 @@ import {
   reachable, pathTo, attackTilesFrom, forecast, strike, planEnemy, enemyIntents,
   auraBonus, auraTiles, isFlanked, checkEnd, startPlayerRound, turnOrder,
   applyUpgrade, levelForXp, starsFor, mulberry, key, unitAt,
-  threatTiles, attackRangeTiles, dawnSurge, surgeIn, UPGRADES, RELICS, effMove,
+  threatTiles, attackRangeTiles, dawnSurge, surgeIn, UPGRADES, RELICS, effMove, bondBonus, alive,
 } from '../game/src/logic.js';
 
 let n = 0;
@@ -314,4 +314,25 @@ cdHero.cd2 = 2; cdHero.cd3 = 1; s.round = 4;
 startPlayerRound(s);
 eq(cdHero.cd2, 1, 'skill2 cooldown ticks');
 eq(cdHero.cd3, 0, 'skill3 cooldown ticks');
+
+// v4: oath combo, bonds, reinforcements
+{
+  const st = createBattle(0);
+  const mage = st.units.find(u=>u.kind==='mage'), lancer = st.units.find(u=>u.kind==='lancer');
+  mage.x=5;mage.y=4;lancer.x=6;lancer.y=4;
+  eq(bondBonus(st,mage),2,'bond pair within 2 tiles +2');
+  lancer.x=10; eq(bondBonus(st,mage),0,'bond breaks beyond 2 tiles');
+  const foe = st.units.find(u=>u.side==='foe'); foe.x=6;foe.y=4;foe.hp=1;
+  const before = forecast(st,mage,foe).dmg;
+  strike(st,mage,foe,()=>0,{noCounter:true});
+  eq(st.combo,1,'kill builds oath combo');
+  const foe2 = st.units.find(u=>u.side==='foe'&&u.hp>0); foe2.x=6;foe2.y=4;
+  eq(forecast(st,mage,foe2).comboBonus,1,'combo priced into forecast');
+  strike(st,mage,foe2,()=>0.999,{noCounter:true});
+  eq(st.combo,0,'miss breaks combo');
+  const st2 = createBattle(0); st2.round=4; const n0=alive(st2,'foe').length;
+  startPlayerRound(st2);
+  ok(alive(st2,'foe').length>n0,'dusk reinforcements enter round 4');
+  ok(st2.reinforcements>=1,'reinforcement count tracked');
+}
 console.log(`test OK — ${n} assertions`);

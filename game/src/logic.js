@@ -168,7 +168,7 @@ export function createBattle(missionIdx, partyMods = {}, opts = {}) {
     missionIdx, mission: m, map: m.map.slice(), units, banners: [],
     round: 1, phase: 'player', log: [`${m.name} — ${m.sub}`],
     objective: m.objective, holdLeft: m.holdRounds || 0, over: null,
-    seed: opts.seed || 12345, kills: 0, xpEarned: 0,
+    seed: opts.seed || 12345, kills: 0, xpEarned: 0, combo: 0, bestCombo: 0, reinforcements: 0,
   };
 }
 
@@ -291,6 +291,13 @@ export function isFlanked(state, attacker, defender) {
   const ally = unitAt(state, ox, oy);
   return !!(ally && ally.side === attacker.side && ally.id !== attacker.id);
 }
+export const BONDS = { knight:'cleric', cleric:'knight', archer:'rogue', rogue:'archer', mage:'lancer', lancer:'mage' };
+export function bondBonus(state, unit) {
+  if (unit.side !== 'hero') return 0;
+  const mate = alive(state,'hero').find(u=>u.kind===BONDS[unit.kind]);
+  return mate && manhattan(unit,mate) <= 2 ? 2 : 0;
+}
+export const comboBonus = (state, unit) => unit.side==='hero' ? Math.min(3, state.combo||0) : 0;
 function forecastCore(state, attacker, defender, opts = {}) {
   const aAura = auraBonus(state, attacker);
   const dAura = auraBonus(state, defender);
@@ -303,7 +310,8 @@ function forecastCore(state, attacker, defender, opts = {}) {
   if (opts.ignoreCover) hit = 92;
   hit = Math.max(35, Math.min(98, Math.round(hit)));
   const defTotal = opts.ignoreDef ? 0 : defender.def + dTerr.def + dAura.def + (defender.guard || 0);
-  let dmg = attacker.atk + aAura.atk + (flank ? 4 : 0) + (opts.bonusDmg || 0) - defTotal;
+  const bond = bondBonus(state, attacker), combo = comboBonus(state, attacker);
+  let dmg = attacker.atk + aAura.atk + (flank ? 4 : 0) + bond + combo + (opts.bonusDmg || 0) - defTotal;
   dmg = Math.max(1, dmg);
   const crit = attacker.critNext ? 100 : 10 + Math.max(0, attacker.spd - defender.spd);
   return {
@@ -311,7 +319,7 @@ function forecastCore(state, attacker, defender, opts = {}) {
     lethal: dmg >= defender.hp, flank, auraAtk: aAura.atk, auraDef: dAura.def,
     cover: dTerr.avoid, counter: canCounter(state, defender, attacker),
     // Open arithmetic for the preview panel: every term that made the number.
-    baseAtk: attacker.atk, flankBonus: flank ? 4 : 0, bonusDmg: opts.bonusDmg || 0,
+    baseAtk: attacker.atk, flankBonus: flank ? 4 : 0, bondBonus: bond, comboBonus: combo, bonusDmg: opts.bonusDmg || 0,
     defBase: opts.ignoreDef ? 0 : defender.def, terrainDef: opts.ignoreDef ? 0 : dTerr.def,
     guardDef: opts.ignoreDef ? 0 : (defender.guard || 0), defTotal,
     hpAfter: Math.max(0, defender.hp - dmg),
@@ -343,12 +351,12 @@ export function strike(state, attacker, defender, rng, opts = {}) {
     events.push({ type: 'hit', attacker: attacker.id, defender: defender.id, dmg, crit: isCrit, killed: defender.hp <= 0, flank: f.flank, aura: f.auraAtk });
     if (defender.hp <= 0) {
       state.log.push(`${attacker.name} fells ${defender.name}${f.flank ? ' (FLANK!)' : ''}.`);
-      if (defender.side === 'foe') { state.kills++; state.xpEarned += defender.xp; }
+      if (defender.side === 'foe') { state.kills++; state.xpEarned += defender.xp; if (attacker.side==='hero') { state.combo=(state.combo||0)+1; state.bestCombo=Math.max(state.bestCombo||0,state.combo); state.log.push(`⚑ OATH COMBO x${state.combo} — heroes +${Math.min(3,state.combo)} dmg while it holds.`); } }
     } else {
       state.log.push(`${attacker.name} hits ${defender.name} for ${dmg}${isCrit ? ' CRIT' : ''}${f.auraAtk ? ' (banner aura)' : ''}.`);
     }
   } else {
-    events.push({ type: 'miss', attacker: attacker.id, defender: defender.id });
+    events.push({ type: 'miss', attacker: attacker.id, defender: defender.id }); if (attacker.side==='hero' && state.combo) { state.combo=0; state.log.push('Oath Combo broken by the miss.'); }
     state.log.push(`${attacker.name} misses ${defender.name} (${f.hit}% hit).`);
   }
   attacker.critNext = false;
@@ -488,6 +496,12 @@ export function startPlayerRound(state) {
   if (state.objective === 'hold' && holding && state.round > 1) {
     state.holdLeft--;
     state.log.push(`Shrine held — ${Math.max(0, state.holdLeft)} round(s) to dawn.`);
+  }
+  if ((state.round === 4 || state.round === 7) && !state.over && state.missionIdx >= 0) {
+    const kinds = state.round === 4 ? ['stinger','husk'] : ['wraith','hexer'];
+    let spawned = 0;
+    kinds.forEach((kind,i)=>{ const x=11, y=i===0?1:7; if (!unitAt(state,x,y) && terrainAt(state,x,y).cost!==Infinity) { state.units.push(makeUnit('foe',kind,x,y)); spawned++; } });
+    if (spawned) { state.reinforcements=(state.reinforcements||0)+spawned; state.log.push(`☾ DUSK REINFORCEMENTS — ${spawned} foe(s) enter from the east edge!`); }
   }
   if (state.round > 1 && state.round % 3 === 0) dawnSurge(state);
   else if (surgeIn(state) === 1) state.log.push('☀ Dawn Surge NEXT round — pull foes into the aura, heroes inside it.');
