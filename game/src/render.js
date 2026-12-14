@@ -15,7 +15,7 @@ export function tileAt(px, py) {
 export let buttons = [];
 function btn(id, x, y, w, h) { buttons.push({ id, x, y, w, h }); }
 
-const INK = '#f4ead2', DIM = '#b8ab8d', GOLD = '#f2c14e', PANEL = '#16203a', PANEL2 = '#1d2a4a', LINE = '#3a4a75';
+const INK = '#22333d', DIM = '#5d707a', GOLD = '#d98a1c', PANEL = '#fff8e9', PANEL2 = '#ffedca', LINE = '#dfc08a';
 function rr(c, x, y, w, h, r) {
   c.beginPath();
   c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
@@ -40,9 +40,9 @@ const THEMES = {
   ember:  { a: '#d9a84e', b: '#c89438', bot: '#8a5f22', forest: ['#7a7a2e', '#66662a'], hill: '#e8c268', accent: '#ff8a3c' },
   shrine: { a: '#58b878', b: '#46a668', bot: '#256b44', forest: ['#1e7a4a', '#16603a'], hill: '#8fd86a', accent: '#ffd94d' },
   bridge: { a: '#b87a4a', b: '#a86a3e', bot: '#6e4426', forest: ['#8a4a2a', '#743c22'], hill: '#d8a05c', accent: '#ffb03c' },
-  pine:   { a: '#1e7a52', b: '#176845', bot: '#0c4530', forest: ['#0c4a34', '#083a2a'], hill: '#3a9a66', accent: '#9fe8c0' },
+  pine:   { a: '#8fd0a0', b: '#7ac48e', bot: '#3a7a52', forest: ['#2e7a52', '#256b46'], hill: '#b8e8c0', accent: '#2e9a66' },
   ruins:  { a: '#d8b878', b: '#c8a862', bot: '#8a7444', forest: ['#7a9448', '#68843c'], hill: '#e8d098', accent: '#fff0c0' },
-  night:  { a: '#4a3a72', b: '#3e3162', bot: '#241a42', forest: ['#1e4a52', '#163a42'], hill: '#6a5a96', accent: '#ff5c7a' },
+  night:  { a: '#c9b8e8', b: '#b8a4dc', bot: '#7a68a8', forest: ['#5a9a8a', '#4a8878'], hill: '#e0d0f4', accent: '#ff5c7a' },
 };
 const SHORT = { husk: 'Husk', stinger: 'Stinger', brute: 'Brute', hexer: 'Hexer', wraith: 'Wraith', mauler: 'Mauler', spitter: 'Spitter', vorath: 'VORATH' };
 export const shortName = (u) => u.side === 'hero' ? u.name : (SHORT[u.kind] || u.name);
@@ -362,9 +362,9 @@ export function layoutLabels(units, posOf) {
 }
 function drawUnitLabel(c, it) {
   const u = it.u, cx = it.x, ly = it.y, w = it.w;
-  c.fillStyle = 'rgba(8,12,26,0.88)'; rr(c, cx - w / 2, ly - 11, w, 22, 6); c.fill();
+  c.fillStyle = 'rgba(255,250,238,0.94)'; rr(c, cx - w / 2, ly - 11, w, 22, 6); c.fill();
   c.strokeStyle = u.side === 'hero' ? GOLD : '#ff5c7a'; c.lineWidth = u.boss ? 2.2 : 1.5; c.stroke();
-  txt(c, it.label, cx, ly, u.boss ? 14.5 : 11.5, '#fff', 'center', 900);
+  txt(c, it.label, cx, ly, u.boss ? 14.5 : 11.5, INK, 'center', 900);
   const bw = w - 8, frac = Math.max(0, u.hp / u.maxHp);
   c.fillStyle = 'rgba(0,0,0,0.65)'; rr(c, cx - bw / 2, ly + 13, bw, 6, 3); c.fill();
   c.fillStyle = frac > 0.5 ? '#57d977' : frac > 0.25 ? '#f2c14e' : '#ff4d4d';
@@ -374,7 +374,7 @@ function drawUnitLabel(c, it) {
 // --- Battle screen -------------------------------------------------------------
 function frame(c, view) {
   const g = c.createLinearGradient(0, 0, 0, VH);
-  g.addColorStop(0, '#1b2a52'); g.addColorStop(0.55, '#101a36'); g.addColorStop(1, '#0a1024');
+  g.addColorStop(0, '#fdf3dc'); g.addColorStop(0.55, '#f7e3bc'); g.addColorStop(1, '#eecfa0');
   c.fillStyle = g; c.fillRect(0, 0, VW, VH);
   // dawn glow top-left
   const glow = c.createRadialGradient(120, -40, 10, 120, -40, 520);
@@ -384,22 +384,22 @@ function frame(c, view) {
 
 function topStrip(c, view) {
   const { state } = view;
-  c.fillStyle = 'rgba(10,16,36,0.94)'; c.fillRect(0, 0, VW, 56);
+  c.fillStyle = '#0f4c4c'; c.fillRect(0, 0, VW, 56);
   c.fillStyle = GOLD; c.fillRect(0, 56, VW, 2.5);
-  txt(c, 'DAWNBANNER', 14, 19, 20, GOLD, 'left', 900);
-  txt(c, state.mission.name, 14, 41, 10.5, INK, 'left', 700);
+  txt(c, 'DAWNBANNER', 14, 19, 20, '#ffd94d', 'left', 900);
+  txt(c, state.mission.name, 14, 41, 10.5, '#e8f4f0', 'left', 700);
   // Turn order as named cards: who acts, how fast, how hurt — readable at a glance.
-  txt(c, 'TURN ORDER · SPD →', 196, 10, 9, DIM, 'left', 800);
+  txt(c, 'TURN ORDER · SPD →', 196, 10, 9, '#a8d8cc', 'left', 800);
   const order = turnOrder(state);
   order.slice(0, 13).forEach((u, i) => {
     const x = 196 + i * 53, y = 16, w = 50, h = 36;
     const active = view.selected && view.selected.id === u.id;
-    c.fillStyle = u.side === 'hero' ? '#243a6e' : '#4a1e33'; rr(c, x, y, w, h, 6); c.fill();
+    c.fillStyle = u.side === 'hero' ? '#fff3d6' : '#ffd9de'; rr(c, x, y, w, h, 6); c.fill();
     c.strokeStyle = active ? '#fff' : u.side === 'hero' ? GOLD : '#ff5c7a';
     c.lineWidth = active ? 3 : 1.6; c.stroke();
     if (u.side === 'hero' && u.acted) { c.fillStyle = 'rgba(6,8,18,0.55)'; rr(c, x, y, w, h, 6); c.fill(); }
-    txt(c, shortName(u).slice(0, 7), x + w / 2, y + 10, 10, '#fff', 'center', 900);
-    txt(c, `${u.spd} spd · ${u.hp}`, x + w / 2, y + 24, 8.5, u.side === 'hero' ? '#ffe9a8' : '#ffb3c0', 'center', 700);
+    txt(c, shortName(u).slice(0, 7), x + w / 2, y + 10, 10, INK, 'center', 900);
+    txt(c, `${u.spd} spd · ${u.hp}`, x + w / 2, y + 24, 8.5, u.side === 'hero' ? '#8a5f0a' : '#a81c3c', 'center', 700);
     const frac = Math.max(0, u.hp / u.maxHp);
     c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x + 4, y + h - 5, w - 8, 3);
     c.fillStyle = frac > 0.5 ? '#57d977' : frac > 0.25 ? GOLD : '#ff4d4d';
@@ -410,7 +410,7 @@ function topStrip(c, view) {
     : state.objective === 'boss' ? 'DEFEAT VORATH' : 'ROUT ALL FOES';
   const limit = state.mission.limit ? `/${state.mission.limit}` : '';
   txt(c, `ROUND ${state.round}${limit}`, 1266, 16, 17, '#fff', 'right', 900);
-  txt(c, `${obj} · ${foes} left · par ${state.mission.par}`, 1266, 39, 12, GOLD, 'right', 800);
+  txt(c, `${obj} · ${foes} left · ${state.kills} felled · par ${state.mission.par}`, 1266, 39, 12, '#ffd94d', 'right', 800);
 }
 
 function drawOverlays(c, view) {
@@ -500,11 +500,11 @@ function drawOverlays(c, view) {
 
 function contentStrip(c, view) {
   const y = 626;
-  c.fillStyle = 'rgba(10,16,36,0.96)'; rr(c, 14, y, 744, 20, 6); c.fill();
+  c.fillStyle = '#0f4c4c'; rr(c, 14, y, 744, 20, 6); c.fill();
   c.strokeStyle = LINE; c.lineWidth = 1.2; c.stroke();
   const relics = (view.save && view.save.relics) ? view.save.relics.length : 0;
   txt(c, `6 MISSIONS · 18 SKILLS · 12 RELICS · MORALE ${view.state.morale ?? 50} ${moraleLabel(view.state)} · COMBO x${view.state.combo || 0}`,
-    386, y + 10.5, 13, '#ffe9a8', 'center', 900);
+    386, y + 10.5, 13, '#ffd94d', 'center', 900);
 }
 function bottomStrip(c, view) {
   contentStrip(c, view);
@@ -522,17 +522,18 @@ function bottomStrip(c, view) {
     ];
     cards.forEach(([id, title, desc, enabled, bg], i) => {
       const x = 14 + i * 125, w = 119, h = 62;
-      c.fillStyle = enabled ? bg : '#161e33'; rr(c, x, y, w, h, 9); c.fill();
+      c.fillStyle = enabled ? '#fff8e9' : '#e8ddc8'; rr(c, x, y, w, h, 9); c.fill();
+      c.fillStyle = enabled ? bg : '#b8ab8d'; rr(c, x, y, w, 24, 9); c.fill(); c.fillRect(x, y + 15, w, 9);
       c.strokeStyle = enabled ? GOLD : LINE; c.lineWidth = enabled ? 2.2 : 1.4; c.stroke();
-      txt(c, title, x + 8, y + 14, title.length > 14 ? 10.5 : 12, enabled ? '#fff' : DIM, 'left', 900);
-      wrap(c, desc, x + 8, y + 30, w - 15, 10, enabled ? '#ffeec2' : DIM);
+      txt(c, title, x + 8, y + 13, title.length > 14 ? 10.5 : 12, '#fff', 'left', 900);
+      wrap(c, desc, x + 8, y + 36, w - 15, 10, enabled ? INK : DIM);
       if (enabled) btn(id, x, y, w, h);
     });
     return;
   }
-  c.fillStyle = 'rgba(10,16,36,0.94)'; rr(c, 14, y, 744, 62, 10); c.fill();
+  c.fillStyle = '#fff8e9'; rr(c, 14, y, 744, 62, 10); c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 2; c.stroke();
-  txt(c, u ? `⚠ ${shortName(u)} — ${view.intentForSelected || ''}` : 'BANNER AURA +3 ATK / +2 DEF', 32, y + 20, 16, '#ffb3c0', 'left', 900);
+  txt(c, u ? `⚠ ${shortName(u)} — ${view.intentForSelected || ''}` : 'BANNER AURA +3 ATK / +2 DEF', 32, y + 20, 16, '#a81c3c', 'left', 900);
   txt(c, view.message || 'Click a hero: blue = move, red ring = attack range, red hatch = foe threat.', 32, y + 44, 12.5, INK, 'left', 600);
 }
 
@@ -545,115 +546,99 @@ function panelCard(c, x, y, w, h, title) {
 function drawPanel(c, view) {
   const { state, selected: u } = view;
   let y = GY;
-  // Selected unit card
-  panelCard(c, PX, y, PW, 150, null);
-  if (u) {
-    c.fillStyle = u.side === 'hero' ? '#24355f' : '#3d1e33'; rr(c, PX + 12, y + 12, 96, 96, 10); c.fill();
-    c.strokeStyle = u.side === 'hero' ? GOLD : '#ff5c7a'; c.lineWidth = 2; c.stroke();
-    drawUnit(c, u, PX + 60, y + 82, u.boss ? 0.78 : 1.12, view.time, { still: true });
-    txt(c, u.boss ? 'VORATH' : u.name.toUpperCase(), PX + 122, y + 24, 23, '#fff', 'left', 900);
-    txt(c, u.boss ? 'Eater of Dawn · BOSS' : `${u.cls}${u.side === 'hero' ? ' · Lv ' + u.level : ' · foe'}`, PX + 122, y + 47, 13.5, GOLD, 'left', 800);
-    const aura = auraBonus(state, u);
-    if (u.side === 'hero') pill(c, aura.atk ? `AURA +${aura.atk} ATK` : 'NO AURA', PX + 428, y + 24, aura.atk ? '#8a5f0a' : '#3a3f52', '#fff', 11);
-    else pill(c, 'ENEMY', PX + 448, y + 24, '#7a1630', '#fff', 11);
-    txt(c, `HP ${u.hp}/${u.maxHp}`, PX + 122, y + 68, 13, INK, 'left', 800);
-    c.fillStyle = 'rgba(0,0,0,0.55)'; rr(c, PX + 192, y + 61, 258, 14, 7); c.fill();
-    const frac = Math.max(0, u.hp / u.maxHp);
-    c.fillStyle = frac > 0.5 ? '#57d977' : frac > 0.25 ? GOLD : '#ff4d4d';
-    if (frac) { rr(c, PX + 192, y + 61, 258 * frac, 14, 7); c.fill(); }
-    const stats = [['ATK', u.atk + aura.atk], ['DEF', u.def + aura.def], ['SPD', u.spd], ['MOV', u.move], ['RNG', u.rMin === u.rMax ? u.rMin : `${u.rMin}-${u.rMax}`]];
-    stats.forEach(([k, v], i2) => {
-      const sx = PX + 122 + i2 * 68;
-      c.fillStyle = PANEL2; rr(c, sx, y + 82, 60, 32, 7); c.fill();
-      txt(c, k, sx + 30, y + 91, 9.5, DIM, 'center', 800);
-      txt(c, String(v), sx + 30, y + 105, 15, '#fff', 'center', 900);
-    });
-    const tags = [];
-    if (u.guard > 0) tags.push([`GUARD +${u.guard} DEF`, '#1e5a7a']);
-    if (u.poison > 0) tags.push([`POISON ${u.poison}r`, '#2e6b22']);
-    if (u.slow > 0) tags.push([`SLOWED ${u.slow}r`, '#1e4a7a']);
-    if (u.critNext) tags.push(['CRIT NEXT', '#7a5a0a']);
-    if (u.planted) tags.push(['BANNER PLANTED', '#8a5f0a']);
-    if (u.side === 'hero' && u.acted) tags.push(['ACTED', '#3a3f52']);
-    if (u.side === 'hero' && u.moved && !u.acted) tags.push(['MOVED', '#243a6e']);
-    let tx = PX + 14;
-    for (const [label, bg] of tags) { const w = pill(c, label, tx + 40, y + 130, bg, '#fff', 11); tx += w + 8; }
-    if (!tags.length) {
-      txt(c, u.skill ? `✦ 2 ${u.skill}${u.cd > 0 ? ' cd' + u.cd : ''} · 3 ${u.skill2}${u.cd2 > 0 ? ' cd' + u.cd2 : ''} · 4 ${u.skill3}${u.cd3 > 0 ? ' cd' + u.cd3 : ''}` : (view.intentForSelected || ''), PX + 14, y + 130, 12, u.skill ? '#c792ff' : '#ffb3c0', 'left', 800);
-    }
-  }
-  y += 158;
-  // Forecast card: open arithmetic, HP before -> after, counter priced.
-  const p = view.preview;
-  panelCard(c, PX, y, PW, 146, p ? '⚔ FORECAST — click foe again / Enter to strike' : 'OBJECTIVE');
-  if (p) {
-    const f = p.f;
-    txt(c, `${p.attacker.name} → ${shortName(p.defender)}`, PX + 14, y + 38, 17, '#fff', 'left', 900);
-    txt(c, `HP ${p.defender.hp} → ${f.hpAfter}`, PX + 300, y + 38, 16, f.lethal ? '#ff6b6b' : INK, 'left', 900);
-    if (f.lethal) pill(c, 'KO!', PX + 448, y + 38, '#c21725', '#fff', 14);
-    txt(c, `${f.hit}% HIT`, PX + 14, y + 68, 26, '#7ed957', 'left', 900);
-    txt(c, `${f.dmg} DMG`, PX + 162, y + 68, 26, GOLD, 'left', 900);
-    txt(c, `crit ${f.crit}% · ${f.critDmg}`, PX + 300, y + 68, 14, DIM, 'left', 700);
-    const dmgParts = [`ATK ${f.baseAtk}`];
-    if (f.auraAtk) dmgParts.push(`+ aura ${f.auraAtk}`);
-    if (f.flankBonus) dmgParts.push(`+ flank ${f.flankBonus}`);
-    if (f.bondBonus) dmgParts.push(`+ bond ${f.bondBonus}`);
-    if (f.comboBonus) dmgParts.push(`+ combo ${f.comboBonus}`);
-    if (f.moraleBonus) dmgParts.push(`${f.moraleBonus > 0 ? '+' : '−'} morale ${Math.abs(f.moraleBonus)}`);
-    if (f.bonusDmg) dmgParts.push(`+ skill ${f.bonusDmg}`);
-    dmgParts.push(`− DEF ${f.defTotal} (base ${f.defBase}${f.terrainDef ? ' + terrain ' + f.terrainDef : ''}${f.auraDef ? ' + aura ' + f.auraDef : ''}${f.guardDef ? ' + guard ' + f.guardDef : ''})`);
-    txt(c, dmgParts.join(' ') + ` = ${f.dmg}`, PX + 14, y + 92, 12.5, INK, 'left', 700);
-    const hitParts = [`Hit ${f.hitBase}`];
-    if (f.spdDiff) hitParts.push(`${f.spdDiff > 0 ? '+' : ''}${f.spdDiff * 2} spd`);
-    if (f.cover) hitParts.push(`− cover ${f.cover}`);
-    if (f.highBonus) hitParts.push(`+ high ${f.highBonus}`);
-    if (f.flank) hitParts.push('+ flank 15');
-    if (f.auraAtk) hitParts.push('+ aura 4');
-    txt(c, hitParts.join(' ') + ` = ${f.hit}%`, PX + 14, y + 110, 12.5, DIM, 'left', 700);
-    if (f.counterF) txt(c, `⚠ Counter: ${f.counterF.hit}% · ${f.counterF.dmg} dmg (${p.attacker.name} ${p.attacker.hp} → ${Math.max(0, p.attacker.hp - f.counterF.dmg)})`, PX + 14, y + 128, 12.5, '#ffb3c0', 'left', 800);
-    else txt(c, f.lethal ? 'No counter — target falls.' : 'No counter in range.', PX + 14, y + 128, 12.5, '#7ed957', 'left', 800);
-  } else {
-    const foes = alive(state, 'foe').length;
-    const obj = state.objective === 'hold' ? `Hold the shrine ${Math.max(0, state.holdLeft)} more round(s)`
-      : state.objective === 'boss' ? 'Defeat VORATH before the light goes out' : `Rout all foes — ${foes} left`;
-    txt(c, obj, PX + 14, y + 38, 16, '#fff', 'left', 900);
-    txt(c, `Round ${state.round}${state.mission.limit ? ' of ' + state.mission.limit : ''} · par ${state.mission.par} · ${state.kills} felled`, PX + 14, y + 60, 13, GOLD, 'left', 800);
-    const si = surgeIn(state);
-    txt(c, si === 1 ? '☀ DAWN SURGE NEXT ROUND: foes in gold aura burn 5, heroes mend 4'
-      : si === 0 ? '☀ DAWN SURGE fired this round — next in 3 rounds'
-      : `☀ Dawn Surge in ${si} rounds: foes in gold aura burn 5, heroes mend 4`,
-      PX + 14, y + 82, 12.5, si === 1 ? '#ffd94d' : INK, 'left', 800);
-    txt(c, 'Hover a foe in the red ring: forecast shows every number.', PX + 14, y + 104, 12.5, DIM, 'left', 600);
-    txt(c, 'Blue = move · red ring = your range · red hatch = foe threat · gold = aura', PX + 14, y + 122, 11.5, DIM, 'left', 700);
-  }
-  y += 154;
-  // Terrain under cursor + legend
-  panelCard(c, PX, y, PW, 70, 'MORALE · TERRAIN');
-  const terr = view.cursorTerrain || TERRAIN['.'];
-  txt(c, terr.name, PX + 14, y + 36, 15, '#fff', 'left', 900);
-  txt(c, terr.desc, PX + 14, y + 56, 12, DIM, 'left', 600);
-  const mo = state.morale ?? 50;
-  c.fillStyle = 'rgba(0,0,0,0.55)'; rr(c, PX + 262, y + 24, 104, 14, 7); c.fill();
-  c.fillStyle = mo >= 80 ? '#57d977' : mo <= 20 ? '#ff4d4d' : GOLD; rr(c, PX + 262, y + 24, 104 * mo / 100, 14, 7); c.fill();
-  txt(c, `${mo} ${moraleLabel(state)}`, PX + 372, y + 31, 12, '#fff', 'left', 900);
-  txt(c, 'kill +12 · hero falls −20 · 80+ = +2 dmg', PX + 262, y + 56, 11.5, DIM, 'left', 700);
-  y += 78;
-  // Battle log
-  panelCard(c, PX, y, PW, 96, 'BATTLE LOG');
-  state.log.slice(-3).forEach((line, i2) => {
-    txt(c, '› ' + line, PX + 14, y + 38 + i2 * 19, 13, i2 === 2 ? INK : DIM, 'left', 600);
+  const foes = alive(state, 'foe').length;
+  // Objective card (deep teal, own dawn identity)
+  c.fillStyle = '#0f4c4c'; rr(c, PX, y, PW, 52, 10); c.fill();
+  c.strokeStyle = GOLD; c.lineWidth = 2; c.stroke();
+  txt(c, '◎ OBJECTIVE', PX + 14, y + 15, 11, '#ffd94d', 'left', 900);
+  const obj = state.objective === 'hold' ? `Hold the shrine ${Math.max(0, state.holdLeft)} more round(s)`
+    : state.objective === 'boss' ? 'Defeat VORATH before the light goes out' : `Rout all foes — ${foes} left`;
+  txt(c, obj.length > 34 ? obj.slice(0, 34) + '…' : obj, PX + 14, y + 36, 15.5, '#fff', 'left', 900);
+  txt(c, `${state.kills} felled`, PX + PW - 14, y + 15, 12, '#a8d8cc', 'right', 800);
+  const si = surgeIn(state);
+  txt(c, si === 1 ? '☀ SURGE NEXT ROUND' : `☀ Surge in ${si}r`, PX + PW - 14, y + 36, 12, si === 1 ? '#ffd94d' : '#a8d8cc', 'right', 900);
+  y += 58;
+  // Hero roster: every hero, HP bar, MOV/RNG/DMG, skill readiness — click to select
+  panelCard(c, PX, y, PW, 226, 'YOUR BANNER PARTY — click to select');
+  alive(state, 'hero').forEach((h, i) => {
+    const ry = y + 24 + i * 33, sel = u && u.id === h.id;
+    c.fillStyle = sel ? '#ffe9b8' : (i % 2 ? '#fff2da' : '#fffaf0');
+    rr(c, PX + 8, ry, PW - 16, 30, 7); c.fill();
+    c.strokeStyle = sel ? GOLD : LINE; c.lineWidth = sel ? 2.4 : 1.2; c.stroke();
+    if (h.acted) { c.fillStyle = 'rgba(120,105,80,0.28)'; rr(c, PX + 8, ry, PW - 16, 30, 7); c.fill(); }
+    c.fillStyle = h.cloak; c.beginPath(); c.arc(PX + 26, ry + 15, 12, 0, 7); c.fill();
+    txt(c, h.name.slice(0, 2).toUpperCase(), PX + 26, ry + 15.5, 10, '#fff', 'center', 900);
+    txt(c, `${h.name} · ${h.cls}`, PX + 44, ry + 10, 13, INK, 'left', 900);
+    const frac = Math.max(0, h.hp / h.maxHp);
+    c.fillStyle = 'rgba(0,0,0,0.18)'; rr(c, PX + 44, ry + 19, 150, 7, 3.5); c.fill();
+    c.fillStyle = frac > 0.5 ? '#3fae5a' : frac > 0.25 ? '#e8a81c' : '#d93a3a';
+    if (frac) { rr(c, PX + 44, ry + 19, 150 * frac, 7, 3.5); c.fill(); }
+    txt(c, `${h.hp}/${h.maxHp}`, PX + 200, ry + 22, 11, INK, 'left', 800);
+    const aura = auraBonus(state, h);
+    txt(c, `MOV ${h.move} · RNG ${h.rMin === h.rMax ? h.rMin : h.rMin + '-' + h.rMax} · DMG ${h.atk + aura.atk}${aura.atk ? ' (aura+' + aura.atk + ')' : ''}`,
+      PX + PW - 14, ry + 10, 11.5, INK, 'right', 800);
+    txt(c, h.acted ? 'acted' : `✦ ${h.skill}${h.cd > 0 ? ' cd' + h.cd : ' ready'}`,
+      PX + PW - 14, ry + 22, 11, h.acted ? DIM : (h.cd > 0 ? '#b8860b' : '#2e7a3e'), 'right', 800);
+    btn('hero' + h.id, PX + 8, ry, PW - 16, 30);
   });
-  y += 104;
-  // End turn with incoming damage priced in
+  y += 232;
+  // Selected unit detail strip
+  panelCard(c, PX, y, PW, 66, null);
+  if (u) {
+    c.fillStyle = u.side === 'hero' ? '#ffedca' : '#ffd9de'; rr(c, PX + 10, y + 8, 62, 50, 8); c.fill();
+    c.strokeStyle = u.side === 'hero' ? GOLD : '#d93a5a'; c.lineWidth = 2; c.stroke();
+    drawUnit(c, u, PX + 41, y + 50, u.boss ? 0.55 : 0.8, view.time, { still: true });
+    const aura = auraBonus(state, u);
+    txt(c, `${u.boss ? 'VORATH' : u.name} the ${u.cls}`, PX + 84, y + 16, 16, INK, 'left', 900);
+    txt(c, `ATK ${u.atk + aura.atk} · DEF ${u.def + aura.def} · SPD ${u.spd} · MOV ${u.move} · RNG ${u.rMin === u.rMax ? u.rMin : u.rMin + '-' + u.rMax} · HP ${u.hp}/${u.maxHp}`,
+      PX + 84, y + 36, 12.5, DIM, 'left', 800);
+    const terr = view.cursorTerrain || TERRAIN['.'];
+    txt(c, u.skill ? `✦ ${u.skill} — ${u.skillDesc}` : (view.intentForSelected || `Standing: ${terr.name} — ${terr.desc}`),
+      PX + 84, y + 54, 11.5, u.skill ? '#7a3aa8' : '#a81c3c', 'left', 800);
+    if (u.side === 'hero') pill(c, aura.atk ? `AURA +${aura.atk} ATK` : 'NO AURA', PX + 430, y + 16, aura.atk ? '#d98a1c' : '#8a94a0', '#fff', 11);
+    else pill(c, 'ENEMY', PX + 448, y + 16, '#c21725', '#fff', 11);
+  }
+  y += 72;
+  // Enemy intents list: what every foe will do, priced
+  const intents = view.intents || [];
+  panelCard(c, PX, y, PW, 150, `⚠ ENEMY INTENTS — what they will do${intents.length > 5 ? ' · +' + (intents.length - 5) + ' more on board' : ''}`);
+  if (!intents.length) txt(c, 'No foe can strike next phase.', PX + 14, y + 44, 13, '#2e7a3e', 'left', 800);
+  intents.slice(0, 5).forEach((it, i) => {
+    const ry = y + 24 + i * 24;
+    c.fillStyle = i % 2 ? '#fff0f2' : '#fffaf0'; rr(c, PX + 8, ry, PW - 16, 21, 6); c.fill();
+    c.strokeStyle = '#f0b8c4'; c.lineWidth = 1.1; c.stroke();
+    c.fillStyle = '#c21725'; c.beginPath(); c.arc(PX + 22, ry + 10.5, 8, 0, 7); c.fill();
+    txt(c, shortName(it.foe).slice(0, 1), PX + 22, ry + 11, 10, '#fff', 'center', 900);
+    const label = it.forecast && it.target
+      ? `${shortName(it.foe)} ⚔ ${it.target.name} for ${it.forecast.dmg} (${it.forecast.hit}%)`
+      : `${shortName(it.foe)} advances${it.target ? ' on ' + it.target.name : ''}`;
+    txt(c, label, PX + 36, ry + 11, 12.5, INK, 'left', 800);
+    txt(c, `${it.foe.hp}/${it.foe.maxHp} HP`, PX + PW - 14, ry + 11, 11.5, DIM, 'right', 800);
+  });
+  y += 156;
+  // Morale + terrain + log compact
+  panelCard(c, PX, y, PW, 58, null);
+  const mo = state.morale ?? 50;
+  txt(c, `MORALE ${mo} ${moraleLabel(state)}`, PX + 14, y + 15, 12.5, INK, 'left', 900);
+  c.fillStyle = 'rgba(0,0,0,0.16)'; rr(c, PX + 14, y + 26, 170, 11, 5.5); c.fill();
+  c.fillStyle = mo >= 80 ? '#3fae5a' : mo <= 20 ? '#d93a3a' : '#e8a81c'; rr(c, PX + 14, y + 26, 170 * mo / 100, 11, 5.5); c.fill();
+  txt(c, 'kill +12 · falls −20 · 80+ = +2 dmg', PX + 14, y + 48, 10.5, DIM, 'left', 700);
+  const last = state.log[state.log.length - 1] || '';
+  txt(c, '› ' + (last.length > 40 ? last.slice(0, 40) + '…' : last), PX + 200, y + 20, 11.5, INK, 'left', 700);
+  const terr2 = view.cursorTerrain || TERRAIN['.'];
+  txt(c, `${terr2.name}: ${terr2.desc.length > 36 ? terr2.desc.slice(0, 36) + '…' : terr2.desc}`, PX + 200, y + 42, 11, DIM, 'left', 600);
+  y += 64;
+  // End turn, red, incoming priced
   const canEnd = state.phase === 'player' && !state.over;
-  const strikers = (view.intents || []).filter((i2) => i2.forecast);
+  const strikers = intents.filter((i2) => i2.forecast);
   const incoming = strikers.reduce((sum, i2) => sum + i2.forecast.dmg, 0);
-  const eg = c.createLinearGradient(PX, y, PX, y + 58);
-  eg.addColorStop(0, canEnd ? '#f2c14e' : '#5a5a6a'); eg.addColorStop(1, canEnd ? '#d98a1c' : '#3a3a48');
-  c.fillStyle = eg; rr(c, PX, y, PW, 58, 12); c.fill();
-  c.strokeStyle = '#fff2c8'; c.lineWidth = 2; c.stroke();
-  txt(c, state.phase === 'enemy' ? 'ENEMY PHASE…' : `END TURN (E)${strikers.length ? ` · ⚠ incoming ~${incoming} HP from ${strikers.length} foe(s)` : ' · no foe can strike'}`, PX + PW / 2, y + 29, strikers.length ? 19 : 22, '#2a1a05', 'center', 900);
-  if (canEnd) btn('endturn', PX, y, PW, 58);
+  const eg = c.createLinearGradient(PX, y, PX, y + 54);
+  eg.addColorStop(0, canEnd ? '#e84a3a' : '#9a94a0'); eg.addColorStop(1, canEnd ? '#c21725' : '#6a6470');
+  c.fillStyle = eg; rr(c, PX, y, PW, 54, 12); c.fill();
+  c.strokeStyle = '#fff'; c.lineWidth = 2.2; c.stroke();
+  txt(c, state.phase === 'enemy' ? 'ENEMY PHASE…' : `END TURN (E)${strikers.length ? ` · ⚠ incoming ~${incoming} HP from ${strikers.length} foe(s)` : ' · no foe can strike'}`,
+    PX + PW / 2, y + 27, strikers.length ? 18 : 21, '#fff', 'center', 900);
+  if (canEnd) btn('endturn', PX, y, PW, 54);
 }
 
 function wrap(c, s, x, y, maxW, size, color) {
@@ -685,22 +670,34 @@ function drawIntents(c, view, labelLayout) {
       c.moveTo(x2, y2); c.lineTo(x2 - Math.cos(ang - 0.45) * 14, y2 - Math.sin(ang - 0.45) * 14);
       c.lineTo(x2 - Math.cos(ang + 0.45) * 14, y2 - Math.sin(ang + 0.45) * 14); c.closePath(); c.fill();
     }
-    c.font = '800 10.5px "Segoe UI", system-ui, sans-serif';
-    const w = c.measureText(label).width + 14;
-    let px = Math.max(GX + w / 2 + 2, Math.min(GX + W * TILE - w / 2 - 2, cx));
-    let py = cy + 42;
-    for (let iter = 0; iter < 40; iter++) {
-      py = Math.max(GY + 14, Math.min(GY + H * TILE - 12, py));
-      px = Math.max(GX + w / 2 + 2, Math.min(GX + W * TILE - w / 2 - 2, px));
-      const hit = placed.find((r) => Math.abs(r.x - px) < (r.w + w) / 2 + 2 && Math.abs(r.y - py) < (r.h + 20) / 2 + 2);
-      if (!hit) break;
-      py = hit.y + (r_h(hit) / 2) + 13;
-      if (py > GY + H * TILE - 12) { py = hit.y - r_h(hit) / 2 - 13; px += (px >= hit.x ? 1 : -1) * 26; }
-    }
-    function r_h(r) { return r.h; }
-    placed.push({ x: px, y: py, w, h: 20 });
-    pill(c, label, px, py, intent.forecast ? 'rgba(150,20,40,0.96)' : 'rgba(58,32,74,0.94)', '#fff', 10.5);
   }
+}
+
+function drawForecastCard(c, view) {
+  const p = view.preview;
+  if (!p) return;
+  const f = p.f, x = GX + 10, y = GY + H * TILE - 148, w = 372, h = 138;
+  c.fillStyle = 'rgba(255,250,238,0.97)'; rr(c, x, y, w, h, 12); c.fill();
+  c.strokeStyle = '#8a5f2e'; c.lineWidth = 2.4; c.stroke();
+  c.fillStyle = f.lethal ? '#c21725' : '#0f4c4c'; rr(c, x, y, w, 36, 12); c.fill(); c.fillRect(x, y + 24, w, 12);
+  txt(c, `${p.attacker.name} ⚔ ${shortName(p.defender)}`, x + 14, y + 18, 17, '#fff', 'left', 900);
+  txt(c, f.lethal ? 'LETHAL!' : `HP ${p.defender.hp} → ${f.hpAfter}`, x + w - 14, y + 18, 16, '#ffd94d', 'right', 900);
+  txt(c, `HIT ${f.hit}%`, x + 14, y + 60, 27, '#2e8a3e', 'left', 900);
+  txt(c, `DMG ${f.dmg}`, x + 150, y + 60, 27, INK, 'left', 900);
+  txt(c, `CRIT ${f.critDmg} (${f.crit}%)`, x + 262, y + 60, 14, '#b8860b', 'left', 900);
+  const parts = [`ATK ${f.baseAtk}`];
+  if (f.auraAtk) parts.push(`+ aura ${f.auraAtk}`);
+  if (f.flankBonus) parts.push(`+ flank ${f.flankBonus}`);
+  if (f.bondBonus) parts.push(`+ bond ${f.bondBonus}`);
+  if (f.comboBonus) parts.push(`+ combo ${f.comboBonus}`);
+  if (f.moraleBonus) parts.push(`${f.moraleBonus > 0 ? '+' : '−'} morale ${Math.abs(f.moraleBonus)}`);
+  if (f.bonusDmg) parts.push(`+ skill ${f.bonusDmg}`);
+  parts.push(`− DEF ${f.defTotal}`);
+  txt(c, parts.join(' ') + ` = ${f.dmg}`, x + 14, y + 88, 12.5, INK, 'left', 800);
+  txt(c, f.counterF ? `⚠ Counter ${f.counterF.hit}% · ${f.counterF.dmg} dmg (${p.attacker.name} ${p.attacker.hp} → ${Math.max(0, p.attacker.hp - f.counterF.dmg)})`
+    : f.lethal ? '✓ No counter — target falls.' : '✓ No counter in range.',
+    x + 14, y + 110, 13, f.counterF ? '#a81c3c' : '#2e7a3e', 'left', 800);
+  txt(c, 'Click foe again / Enter to strike · ESC cancel', x + 14, y + 128, 11, DIM, 'left', 700);
 }
 
 export function drawBattle(c, view) {
@@ -708,7 +705,7 @@ export function drawBattle(c, view) {
   frame(c, view);
   const { state } = view;
   // grid backdrop + tiles
-  c.fillStyle = '#0c2b26'; rr(c, GX - 5, GY - 5, W * TILE + 10, H * TILE + 10, 12); c.fill();
+  c.fillStyle = '#8a5f2e'; rr(c, GX - 5, GY - 5, W * TILE + 10, H * TILE + 10, 12); c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 2.4; c.stroke();
   c.save(); rr(c, GX, GY, W * TILE, H * TILE, 8); c.clip();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawTile(c, state, x, y, view.time);
@@ -726,6 +723,7 @@ export function drawBattle(c, view) {
   const labelLayout = layoutLabels(units, posOf);
   for (const u of units) drawUnitLabel(c, labelLayout.get(u.id));
   drawIntents(c, view, labelLayout);
+  drawForecastCard(c, view);
   if (surgeIn(state) === 1 && state.phase === 'player' && !state.over) {
     c.fillStyle = 'rgba(122,58,8,0.94)'; rr(c, GX + 92, GY + 8, W * TILE - 184, 34, 9); c.fill();
     c.strokeStyle = '#ffd94d'; c.lineWidth = 2.2; c.stroke();
@@ -795,7 +793,7 @@ export function drawCampaign(c, view) {
   // selected mission card
   const m = MISSIONS[view.campaignSel];
   panelCard(c, 240, 548, 560, 148, null);
-  txt(c, m.name, 264, 578, 24, '#fff', 'left', 900);
+  txt(c, m.name, 264, 578, 24, INK, 'left', 900);
   txt(c, m.sub, 264, 606, 15, INK, 'left', 600);
   const obj = m.objective === 'hold' ? `Objective: HOLD the shrine ${m.holdRounds} rounds` : m.objective === 'boss' ? 'Objective: DEFEAT VORATH, Eater of Dawn' : `Objective: ROUT all ${m.foes.length} foes`;
   txt(c, `${obj} · par ${m.par} rounds`, 264, 632, 14, GOLD, 'left', 800);
@@ -815,7 +813,7 @@ export function drawCampaign(c, view) {
     const x = 848 + (i % 3) * 134, y = 592 + Math.floor(i / 3) * 52;
     const fake = { id: i + 1, side: 'hero', kind, color: base.color, cloak: base.cloak, planted: false, guard: 0 };
     drawUnit(c, fake, x + 18, y + 16, 0.62, view.time, { still: true });
-    txt(c, base.name, x + 44, y + 4, 14, '#fff', 'left', 900);
+    txt(c, base.name, x + 44, y + 4, 14, INK, 'left', 900);
     txt(c, base.cls, x + 44, y + 22, 11.5, DIM, 'left', 700);
   });
   txt(c, `Party XP ${view.save.xp} · Lv ${view.partyLevel} · Relics ${(view.save.relics || []).length}/12`, 40, 578, 14, GOLD, 'left', 900);

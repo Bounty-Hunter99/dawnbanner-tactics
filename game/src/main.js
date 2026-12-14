@@ -404,7 +404,8 @@ function handleButton(id) {
     return;
   }
   const u = view.selected;
-  if (id === 'attack') view.message = u ? `${u.name}: click a foe in the red ring — forecast prices the strike and the counter.` : '';
+  if (id.startsWith('hero')) { const h = view.state.units.find((x) => x.id === Number(id.slice(4)) && x.hp > 0); if (h) { selectUnit(h); sfx.select(); } }
+  else if (id === 'attack') view.message = u ? `${u.name}: click a foe in the red ring — forecast prices the strike and the counter.` : '';
   else if (id === 'endturn') enemyPhase();
   else if (id === 'skill') enterSkillMode(u, 'skill');
   else if (id === 'skill2') enterSkillMode(u, 'skill2');

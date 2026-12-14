@@ -8,6 +8,15 @@ A complete turn-based tactics game in vanilla JavaScript + Canvas. No build
 step, no network, no assets: every sprite, tile, sound and map is drawn or
 synthesized in code.
 
+## v6: bright dawn readability
+
+The whole battle screen was rebuilt for 3-second readability: bright cream
+panels on a deep-teal frame, a clickable hero roster (HP bar, MOV/RNG/DMG,
+skill readiness per hero), an enemy-intents list pricing every foe's next
+strike, an objective card, and a big forecast card over the board
+(LETHAL, HIT/DMG/CRIT, full arithmetic, counter priced). Intent arrows stay
+on the board; the clutter pills are gone.
+
 ## The hook: banner aura
 
 Every hero carries a dawn-banner. Allies standing inside another hero's
