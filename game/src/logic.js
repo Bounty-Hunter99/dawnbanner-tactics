@@ -168,7 +168,7 @@ export function createBattle(missionIdx, partyMods = {}, opts = {}) {
     missionIdx, mission: m, map: m.map.slice(), units, banners: [],
     round: 1, phase: 'player', log: [`${m.name} — ${m.sub}`],
     objective: m.objective, holdLeft: m.holdRounds || 0, over: null,
-    seed: opts.seed || 12345, kills: 0, xpEarned: 0, combo: 0, bestCombo: 0, reinforcements: 0,
+    seed: opts.seed || 12345, kills: 0, xpEarned: 0, combo: 0, bestCombo: 0, reinforcements: 0, morale: 50,
   };
 }
 
@@ -298,6 +298,10 @@ export function bondBonus(state, unit) {
   return mate && manhattan(unit,mate) <= 2 ? 2 : 0;
 }
 export const comboBonus = (state, unit) => unit.side==='hero' ? Math.min(3, state.combo||0) : 0;
+// Morale: kills lift the party, fallen heroes break it. >=80 INSPIRED +2 dmg, <=20 SHAKEN -1.
+export const moraleBonus = (state, unit) => unit.side!=='hero' ? 0 : (state.morale??50) >= 80 ? 2 : (state.morale??50) <= 20 ? -1 : 0;
+export const moraleLabel = (state) => (state.morale??50) >= 80 ? 'INSPIRED +2 DMG' : (state.morale??50) <= 20 ? 'SHAKEN -1 DMG' : 'STEADY';
+export const shiftMorale = (state, d) => { state.morale = Math.max(0, Math.min(100, (state.morale??50) + d)); return state.morale; };
 function forecastCore(state, attacker, defender, opts = {}) {
   const aAura = auraBonus(state, attacker);
   const dAura = auraBonus(state, defender);
@@ -310,8 +314,8 @@ function forecastCore(state, attacker, defender, opts = {}) {
   if (opts.ignoreCover) hit = 92;
   hit = Math.max(35, Math.min(98, Math.round(hit)));
   const defTotal = opts.ignoreDef ? 0 : defender.def + dTerr.def + dAura.def + (defender.guard || 0);
-  const bond = bondBonus(state, attacker), combo = comboBonus(state, attacker);
-  let dmg = attacker.atk + aAura.atk + (flank ? 4 : 0) + bond + combo + (opts.bonusDmg || 0) - defTotal;
+  const bond = bondBonus(state, attacker), combo = comboBonus(state, attacker), morale = moraleBonus(state, attacker);
+  let dmg = attacker.atk + aAura.atk + (flank ? 4 : 0) + bond + combo + morale + (opts.bonusDmg || 0) - defTotal;
   dmg = Math.max(1, dmg);
   const crit = attacker.critNext ? 100 : 10 + Math.max(0, attacker.spd - defender.spd);
   return {
@@ -319,7 +323,7 @@ function forecastCore(state, attacker, defender, opts = {}) {
     lethal: dmg >= defender.hp, flank, auraAtk: aAura.atk, auraDef: dAura.def,
     cover: dTerr.avoid, counter: canCounter(state, defender, attacker),
     // Open arithmetic for the preview panel: every term that made the number.
-    baseAtk: attacker.atk, flankBonus: flank ? 4 : 0, bondBonus: bond, comboBonus: combo, bonusDmg: opts.bonusDmg || 0,
+    baseAtk: attacker.atk, flankBonus: flank ? 4 : 0, bondBonus: bond, comboBonus: combo, moraleBonus: morale, bonusDmg: opts.bonusDmg || 0,
     defBase: opts.ignoreDef ? 0 : defender.def, terrainDef: opts.ignoreDef ? 0 : dTerr.def,
     guardDef: opts.ignoreDef ? 0 : (defender.guard || 0), defTotal,
     hpAfter: Math.max(0, defender.hp - dmg),
@@ -350,8 +354,9 @@ export function strike(state, attacker, defender, rng, opts = {}) {
     defender.hp = Math.max(0, defender.hp - dmg);
     events.push({ type: 'hit', attacker: attacker.id, defender: defender.id, dmg, crit: isCrit, killed: defender.hp <= 0, flank: f.flank, aura: f.auraAtk });
     if (defender.hp <= 0) {
+      if (defender.side === 'hero') { shiftMorale(state, -20); state.log.push(`Morale crashes to ${state.morale} — ${defender.name} has fallen!`); }
       state.log.push(`${attacker.name} fells ${defender.name}${f.flank ? ' (FLANK!)' : ''}.`);
-      if (defender.side === 'foe') { state.kills++; state.xpEarned += defender.xp; if (attacker.side==='hero') { state.combo=(state.combo||0)+1; state.bestCombo=Math.max(state.bestCombo||0,state.combo); state.log.push(`⚑ OATH COMBO x${state.combo} — heroes +${Math.min(3,state.combo)} dmg while it holds.`); } }
+      if (defender.side === 'foe') { state.kills++; state.xpEarned += defender.xp; shiftMorale(state, 12); if (attacker.side==='hero') { state.combo=(state.combo||0)+1; state.bestCombo=Math.max(state.bestCombo||0,state.combo); state.log.push(`⚑ OATH COMBO x${state.combo} — heroes +${Math.min(3,state.combo)} dmg while it holds.`); } }
     } else {
       state.log.push(`${attacker.name} hits ${defender.name} for ${dmg}${isCrit ? ' CRIT' : ''}${f.auraAtk ? ' (banner aura)' : ''}.`);
     }

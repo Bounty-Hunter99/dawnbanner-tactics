@@ -1,7 +1,7 @@
 // DAWNBANNER rendering — canvas 1280x720, all art drawn in code.
 // Layout: dark frame, bright teal-green grid left (~59%), dense panel right,
 // turn-order strip on top, banner-aura strip along the bottom.
-import { W, H, TERRAIN, terrainAt, auraTiles, auraBonus, turnOrder, alive, key, MISSIONS, CLASSES, HERO_ORDER, surgeIn } from './logic.js';
+import { W, H, TERRAIN, terrainAt, auraTiles, auraBonus, turnOrder, alive, key, MISSIONS, CLASSES, HERO_ORDER, surgeIn, moraleLabel } from './logic.js';
 
 export const VW = 1280, VH = 720;
 export const GX = 14, GY = 66, TILE = 62;
@@ -143,7 +143,7 @@ function drawTile(c, state, x, y, t) {
     c.moveTo(px + 10, py + 46); c.lineTo(px + 24, py + 38); c.lineTo(px + 36, py + 44); c.stroke();
   }
   // Terrain label: the rule is written on the tile it applies to.
-  const LABEL = { f: 'COVER +20', h: 'HIGH +10', S: 'SHRINE +3', '~': 'RIVER ✕', '=': 'BRIDGE', '#': 'WALL ✕', r: 'ROAD' };
+  const LABEL = { f: 'COVER +20', h: 'HIGH +10', S: 'SHRINE +3' };
   if (LABEL[kind]) {
     c.font = '800 8.5px "Segoe UI", system-ui, sans-serif';
     const w = c.measureText(LABEL[kind]).width + 8;
@@ -503,8 +503,8 @@ function contentStrip(c, view) {
   c.fillStyle = 'rgba(10,16,36,0.96)'; rr(c, 14, y, 744, 20, 6); c.fill();
   c.strokeStyle = LINE; c.lineWidth = 1.2; c.stroke();
   const relics = (view.save && view.save.relics) ? view.save.relics.length : 0;
-  txt(c, `6 MISSIONS · 18 SKILLS · 12 RELICS · OATH COMBO · 3 BONDS · REINFORCEMENTS R4/R7${relics ? ` · RELICS OWNED ${relics}` : ' · RELIC DRAFT AFTER EVERY VICTORY'}`,
-    386, y + 10.5, 11.5, '#ffe9a8', 'center', 900);
+  txt(c, `6 MISSIONS · 18 SKILLS · 12 RELICS · MORALE ${view.state.morale ?? 50} ${moraleLabel(view.state)} · COMBO x${view.state.combo || 0}`,
+    386, y + 10.5, 13, '#ffe9a8', 'center', 900);
 }
 function bottomStrip(c, view) {
   contentStrip(c, view);
@@ -599,6 +599,7 @@ function drawPanel(c, view) {
     if (f.flankBonus) dmgParts.push(`+ flank ${f.flankBonus}`);
     if (f.bondBonus) dmgParts.push(`+ bond ${f.bondBonus}`);
     if (f.comboBonus) dmgParts.push(`+ combo ${f.comboBonus}`);
+    if (f.moraleBonus) dmgParts.push(`${f.moraleBonus > 0 ? '+' : '−'} morale ${Math.abs(f.moraleBonus)}`);
     if (f.bonusDmg) dmgParts.push(`+ skill ${f.bonusDmg}`);
     dmgParts.push(`− DEF ${f.defTotal} (base ${f.defBase}${f.terrainDef ? ' + terrain ' + f.terrainDef : ''}${f.auraDef ? ' + aura ' + f.auraDef : ''}${f.guardDef ? ' + guard ' + f.guardDef : ''})`);
     txt(c, dmgParts.join(' ') + ` = ${f.dmg}`, PX + 14, y + 92, 12.5, INK, 'left', 700);
@@ -627,17 +628,20 @@ function drawPanel(c, view) {
   }
   y += 154;
   // Terrain under cursor + legend
-  panelCard(c, PX, y, PW, 70, 'TERRAIN · LEGEND');
+  panelCard(c, PX, y, PW, 70, 'MORALE · TERRAIN');
   const terr = view.cursorTerrain || TERRAIN['.'];
   txt(c, terr.name, PX + 14, y + 36, 15, '#fff', 'left', 900);
   txt(c, terr.desc, PX + 14, y + 56, 12, DIM, 'left', 600);
-  txt(c, 'COVER +20 · HIGH +10 · SHRINE +3', PX + 262, y + 36, 11.5, '#ffeec2', 'left', 800);
-  txt(c, 'RIVER/WALL ✕ · flank +4 dmg +15%', PX + 262, y + 56, 11.5, DIM, 'left', 700);
+  const mo = state.morale ?? 50;
+  c.fillStyle = 'rgba(0,0,0,0.55)'; rr(c, PX + 262, y + 24, 104, 14, 7); c.fill();
+  c.fillStyle = mo >= 80 ? '#57d977' : mo <= 20 ? '#ff4d4d' : GOLD; rr(c, PX + 262, y + 24, 104 * mo / 100, 14, 7); c.fill();
+  txt(c, `${mo} ${moraleLabel(state)}`, PX + 372, y + 31, 12, '#fff', 'left', 900);
+  txt(c, 'kill +12 · hero falls −20 · 80+ = +2 dmg', PX + 262, y + 56, 11.5, DIM, 'left', 700);
   y += 78;
   // Battle log
   panelCard(c, PX, y, PW, 96, 'BATTLE LOG');
-  state.log.slice(-4).forEach((line, i2) => {
-    txt(c, '› ' + line, PX + 14, y + 36 + i2 * 16, 12.5, i2 === 3 ? INK : DIM, 'left', 600);
+  state.log.slice(-3).forEach((line, i2) => {
+    txt(c, '› ' + line, PX + 14, y + 38 + i2 * 19, 13, i2 === 2 ? INK : DIM, 'left', 600);
   });
   y += 104;
   // End turn with incoming damage priced in
@@ -667,8 +671,7 @@ function drawIntents(c, view, labelLayout) {
   for (const intent of view.intents || []) {
     const cx = tileCX(intent.foe.x), cy = tileCY(intent.foe.y);
     const label = intent.forecast && intent.target
-      ? `⚠ ${intent.forecast.dmg}→${intent.target.name} ${intent.forecast.hit}%`
-      : intent.nearest ? `→ hunts ${intent.nearest.name}` : null;
+      ? `⚠ ${intent.forecast.dmg}→${intent.target.name} ${intent.forecast.hit}%` : null;
     if (!label) continue;
     if (intent.forecast && intent.target) {
       const x1 = cx, y1 = cy - 24;
@@ -713,7 +716,7 @@ export function drawBattle(c, view) {
   const units = alive(state).slice().sort((a, b) => a.y - b.y);
   const posOf = (u) => {
     const off = (view.anim && view.anim.get(u.id)) || { x: 0, y: 0 };
-    return { cx: tileCX(u.x) + off.x, cy: tileCY(u.y) + 8 + off.y, s: u.boss ? 2.18 : 1.32 };
+    return { cx: tileCX(u.x) + off.x, cy: tileCY(u.y) + 8 + off.y, s: u.boss ? 2.3 : 1.42 };
   };
   for (const u of units) {
     const { cx, cy, s } = posOf(u);
@@ -726,8 +729,7 @@ export function drawBattle(c, view) {
   if (surgeIn(state) === 1 && state.phase === 'player' && !state.over) {
     c.fillStyle = 'rgba(122,58,8,0.94)'; rr(c, GX + 92, GY + 8, W * TILE - 184, 34, 9); c.fill();
     c.strokeStyle = '#ffd94d'; c.lineWidth = 2.2; c.stroke();
-    txt(c, '☀ DAWN SURGE NEXT ROUND — foes in gold aura burn 5 · heroes mend 4', GX + W * TILE / 2, GY + 25, 14.5, '#fff7d6', 'center', 900);
-    if (state.combo) { c.fillStyle='rgba(60,35,0,0.88)'; c.beginPath(); c.roundRect(GX+150, GY+H*TILE-34, 380, 26, 8); c.fill(); txt(c, `⚑ OATH COMBO x${state.combo}  +${Math.min(3,state.combo)} DMG · miss breaks it`, GX + W * TILE / 2, GY + H*TILE - 21, 13.5, '#ffe27a', 'center', 900); }
+    txt(c, '☀ DAWN SURGE NEXT ROUND — burn 5 · mend 4', GX + W * TILE / 2, GY + 25, 16, '#fff7d6', 'center', 900);
   }
   // floaters + particles
   for (const f of view.floaters || []) {

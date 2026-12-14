@@ -18,7 +18,10 @@ the hero's carried aura switches off. Winning is about where the banners
 stand, not just where the blades land. Every 3rd round a **Dawn Surge** flares:
 foes caught inside the gold aura burn for 5, heroes inside it mend 4, and a
 banner warns you the round before so you can herd foes into the light.
-Flanking (an ally on the opposite side of your target) adds +4 damage and
+**Morale** tracks the party's heart: every kill lifts it +12, a fallen hero
+crashes it −20; at 80+ the party is INSPIRED (+2 damage for every hero), at
+20 or below SHAKEN (−1) — shown as a bar in the panel and priced into the
+forecast like every other term. Flanking (an ally on the opposite side of your target) adds +4 damage and
 +15% hit. Every foe wears a named **intent tag** (who it will strike, for how
 much, at what hit chance — or who it hunts), the red hatch is the full foe
 **threat map**, and the forecast panel shows its whole arithmetic: base ATK

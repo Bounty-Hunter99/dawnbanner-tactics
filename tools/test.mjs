@@ -5,7 +5,7 @@ import {
   reachable, pathTo, attackTilesFrom, forecast, strike, planEnemy, enemyIntents,
   auraBonus, auraTiles, isFlanked, checkEnd, startPlayerRound, turnOrder,
   applyUpgrade, levelForXp, starsFor, mulberry, key, unitAt,
-  threatTiles, attackRangeTiles, dawnSurge, surgeIn, UPGRADES, RELICS, effMove, bondBonus, alive,
+  threatTiles, attackRangeTiles, dawnSurge, surgeIn, UPGRADES, RELICS, effMove, bondBonus, moraleBonus, moraleLabel, shiftMorale, alive,
 } from '../game/src/logic.js';
 
 let n = 0;
@@ -334,5 +334,24 @@ eq(cdHero.cd3, 0, 'skill3 cooldown ticks');
   startPlayerRound(st2);
   ok(alive(st2,'foe').length>n0,'dusk reinforcements enter round 4');
   ok(st2.reinforcements>=1,'reinforcement count tracked');
+}
+// v5: morale
+{
+  const st = createBattle(0);
+  const mage = st.units.find(u=>u.kind==='mage');
+  const foe = st.units.find(u=>u.side==='foe'); mage.x=5;mage.y=4;foe.x=6;foe.y=4;
+  eq(st.morale,50,'morale starts 50');
+  eq(moraleBonus(st,mage),0,'steady morale no bonus');
+  st.morale=86; eq(moraleBonus(st,mage),2,'inspired +2');
+  eq(forecast(st,mage,foe).moraleBonus,2,'morale priced into forecast');
+  eq(moraleLabel(st),'INSPIRED +2 DMG','inspired label');
+  st.morale=10; eq(moraleBonus(st,mage),-1,'shaken -1');
+  eq(moraleBonus(st,foe),0,'foes ignore morale');
+  shiftMorale(st,500); eq(st.morale,100,'morale caps 100');
+  shiftMorale(st,-500); eq(st.morale,0,'morale floors 0');
+  const st2=createBattle(0); const m2=st2.units.find(u=>u.kind==='mage');
+  const f2=st2.units.find(u=>u.side==='foe'); m2.x=5;m2.y=4;f2.x=6;f2.y=4;f2.hp=1;
+  strike(st2,m2,f2,()=>0,{noCounter:true});
+  eq(st2.morale,62,'kill lifts morale +12');
 }
 console.log(`test OK — ${n} assertions`);
